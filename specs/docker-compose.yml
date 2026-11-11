@@ -1,0 +1,70 @@
+# Entorno local de desarrollo de la app de la cafetería.
+# Uso:  cp .env.example .env  &&  docker compose up -d
+# El backend (Spring Boot) y el BFF corren desde el IDE y se conectan a estos servicios.
+
+name: cafe-app
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-cafe}
+      POSTGRES_USER: ${POSTGRES_USER:-cafe}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cafe}
+      TZ: UTC
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Almacenamiento de objetos compatible con S3 (imágenes de eventos, torneos y avatares).
+  # Modo de un solo contenedor, sin autenticación: SOLO para desarrollo local.
+  # Fijar el tag a una versión concreta cuando el entorno esté estable.
+  s3:
+    image: chrislusf/seaweedfs:latest
+    restart: unless-stopped
+    command: "server -s3 -dir=/data -ip.bind=0.0.0.0"
+    ports:
+      - "${S3_PORT:-8333}:8333"
+    volumes:
+      - s3-data:/data
+
+  # Crea el bucket de medios al levantar el entorno. Termina y queda detenido.
+  s3-init:
+    image: amazon/aws-cli:latest
+    depends_on:
+      - s3
+    environment:
+      AWS_ACCESS_KEY_ID: local
+      AWS_SECRET_ACCESS_KEY: local
+      AWS_DEFAULT_REGION: us-east-1
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        for i in $$(seq 1 30); do
+          aws --endpoint-url http://s3:8333 s3api head-bucket --bucket ${S3_BUCKET:-cafe-media} 2>/dev/null && exit 0
+          aws --endpoint-url http://s3:8333 s3 mb s3://${S3_BUCKET:-cafe-media} && exit 0
+          sleep 2
+        done
+        echo "No se pudo crear el bucket" && exit 1
+    restart: "no"
+
+  # SMTP falso para ver los emails de verificación y recuperación de contraseña.
+  # Interfaz web: http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    ports:
+      - "${SMTP_PORT:-1025}:1025"
+      - "${MAILPIT_UI_PORT:-8025}:8025"
+
+volumes:
+  postgres-data:
+  s3-data:
