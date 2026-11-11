@@ -44,7 +44,7 @@ Toda notificación queda además en una **bandeja dentro de la app**, para que n
 - **NTF-R8.** EL sistema DEBERÁ generar notificaciones a partir de los eventos de dominio según la tabla de mapeo de `design.md`.
 - **NTF-R9.** SI una notificación de marketing se generaría entre las 22:00 y las 09:00 (ART), ENTONCES EL sistema DEBERÁ postergarla hasta las 09:00. Las transaccionales se envían en el momento.
 - **NTF-R10.** EL sistema NO DEBERÁ enviar más de 2 notificaciones push de marketing por socio por día. Las excedentes solo van a la bandeja.
-- **NTF-R11.** Toda notificación DEBERÁ incluir un deep link a la pantalla relacionada (`cafeapp://…`).
+- **NTF-R11.** Toda notificación DEBERÁ incluir un deep link a la pantalla relacionada (`mana://…`).
 - **NTF-R12.** SI el socio tiene varios dispositivos, ENTONCES EL sistema DEBERÁ enviar a todos.
 
 ### Bandeja (mobile)

@@ -129,7 +129,7 @@ Errores: `TOURNAMENT_REGISTRATION_CLOSED`, `TOURNAMENT_EXTRA_FIELD_REQUIRED`, `T
   - "Sumarme a la lista de espera" → "En lista de espera · posición 3"
   - "Inscripción cerrada"
 - Para torneos finalizados: podio con avatar, nombre y puesto.
-- Deep link `cafeapp://tournaments/{id}`.
+- Deep link `mana://tournaments/{id}`.
 
 ## Admin web
 - Formulario de torneo con editor de premios por puesto.

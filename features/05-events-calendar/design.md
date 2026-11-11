@@ -110,7 +110,7 @@ create table event_reminder_sent (           -- evita duplicar recordatorios
 - **Agregar al calendario** (R16): `expect/actual` → `Intent.ACTION_INSERT` con `CalendarContract.Events` en Android y `EKEventEditViewController` (EventKitUI) en iOS. No pide permisos de lectura del calendario.
 - **Mapa:** el enlace a la sucursal abre Google Maps o Apple Maps con un deep link.
 - **Offline (R12):** se guarda el rango del mes actual y el siguiente en Room; refresco en pull-to-refresh y al volver al foreground.
-- **Deep link** `cafeapp://events/{id}` para abrir el detalle desde una notificación.
+- **Deep link** `mana://events/{id}` para abrir el detalle desde una notificación.
 
 ## Admin web
 - Calendario mensual con los eventos en borrador y publicados (con FullCalendar o similar).

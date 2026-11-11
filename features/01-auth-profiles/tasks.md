@@ -1,37 +1,89 @@
 # 01 · Autenticación y perfiles — Tareas
 
-> Formato: `- [ ] Tarea` → requisitos cubiertos. Cada tarea incluye sus tests.
+> Formato: `- [ ] Tarea` → requisitos cubiertos · clave de Jira. Cada tarea incluye sus tests (constitution P10).
+> Tablero: proyecto **SCRUM** en Jira. La fase actual cubre bienvenida, registro, login (email y Google), recuperación, logout y acceso del staff. Perfil y eliminación de cuenta quedan para una fase siguiente.
 
-## Backend
-- [ ] **1.1** Migración Flyway: `app_user`, `auth_identity`, `device_session`, `one_time_token`, `profile`, secuencia `member_number`. → R1, R14
-- [ ] **1.2** Contrato OpenAPI de los endpoints `/auth/*` y `/me*`. → todos
-- [ ] **1.3** Registro con email + hashing Argon2id + envío del email de verificación (interfaz `MailSender` con implementación SMTP). → R1, R2, NF2
-- [ ] **1.4** Emisión de JWT RS256 + refresh opaco + generación y cifrado de `member_secret`. → R5
-- [ ] **1.5** Refresh con rotación, detección de reutilización y gracia de 10 s. → R6
-- [ ] **1.6** Login social Google y Apple (validación de `idToken` con JWKs cacheadas). → R3, R4
-- [ ] **1.7** Rate limiting de login (Bucket4j o filtro propio con Postgres/Redis). → R7
-- [ ] **1.8** Logout, recuperación y cambio de contraseña. → R8, R9, R10
-- [ ] **1.9** Perfil: GET/PATCH con bloqueo de fecha de nacimiento + subida de avatar a S3 con redimensionado. → R11–R13
-- [ ] **1.10** Guard de "email verificado" reutilizable (anotación `@RequiresVerifiedEmail`) para los módulos de valor. → R2
-- [ ] **1.11** Eliminación de cuenta + evento `UserDeleted` + chequeo de saldo de créditos (vía interfaz pública del módulo `credits`). → R15–R17
-- [ ] **1.12** Endpoints admin de búsqueda, detalle, desactivar y editar fecha de nacimiento. → R12, R18, R19
-- [ ] **1.13** Filtro de logs que enmascara tokens y secretos + test. → NF3
+## Fase 0 · Fundaciones — epic SCRUM-5
 
-## BFF + Admin web
-- [ ] **1.14** Login de staff en el BFF con cookie httpOnly + CSRF. → —
-- [ ] **1.15** Pantalla de búsqueda de socios + ficha del socio. → R18
-- [ ] **1.16** Acciones de `MANAGER`: desactivar/activar cuenta, corregir fecha de nacimiento. → R12, R19
+### Monorepo y esqueletos — SCRUM-8
+- [ ] Crear el repo en GitHub y mover specs y docker-compose → — · SCRUM-12
+- [ ] Esqueleto del backend: Spring Boot 4 + Spring Modulith → — · SCRUM-13
+- [ ] Esqueleto mobile: KMP + Compose Multiplatform (`mana.mobile.app`) → — · SCRUM-14
+- [ ] Esqueleto del BFF admin: Node.js + TypeScript + Fastify → — · SCRUM-15
+- [ ] Esqueleto del admin web: React + TypeScript + Vite → — · SCRUM-16
 
-## Mobile
-- [ ] **1.17** `SecureStore` expect/actual (Keystore / Keychain) + tests en ambas plataformas. → R5
-- [ ] **1.18** Cliente Ktor con refresh automático y mutex; manejo de `401` → logout. → R6
-- [ ] **1.19** Pantallas de bienvenida, login, registro y recuperación de contraseña. → R1, R9, NF1
-- [ ] **1.20** Sign in with Google (Credential Manager) y Sign in with Apple (AuthenticationServices). → R3, R4
-- [ ] **1.21** Banner de "verificá tu email" + reenvío. → R2
-- [ ] **1.22** Pantallas de perfil y edición (incluye selector de foto y fecha de nacimiento con confirmación de "no se puede cambiar"). → R11–R14
-- [ ] **1.23** Flujo de eliminación de cuenta con confirmación y manejo de `ACCOUNT_HAS_CREDIT_BALANCE`. → R15–R17
-- [ ] **1.24** `GET /app-config` al iniciar + pantalla de actualización obligatoria. → arquitectura §5
+### CI en GitHub Actions — SCRUM-9
+- [ ] Workflow del backend → — · SCRUM-17
+- [ ] Workflow mobile (Android + compilación iOS) → — · SCRUM-18
+- [ ] Workflow del BFF y del admin web → — · SCRUM-19
+- [ ] Workflow del contrato OpenAPI → P1 · SCRUM-20
 
-## Verificación
-- [ ] **1.25** Test E2E: registro → login → refresh → logout en Android e iOS.
-- [ ] **1.26** Revisar los checklists de App Store (eliminación de cuenta, Sign in with Apple) y Play Store (formulario de Data safety).
+### Contrato OpenAPI de autenticación — SCRUM-10
+- [ ] `openapi-mobile.yaml` con los endpoints de auth → R0–R10 · SCRUM-21
+- [ ] `openapi-admin.yaml` con auth de staff → R21–R24 · SCRUM-22
+- [ ] Generar cliente Ktor y tipos TypeScript → P1 · SCRUM-23
+
+### Base transversal de la API — SCRUM-11
+- [ ] Manejo global de errores RFC 9457 → — · SCRUM-24
+- [ ] Enmascarado de datos sensibles en logs → NF3 · SCRUM-25
+- [ ] Infraestructura de rate limiting → R7 · SCRUM-26
+- [ ] `app-config` y pantalla de actualización obligatoria → arquitectura §5 · SCRUM-27
+
+## Fase 1 · Autenticación de socios — epic SCRUM-6
+
+### Bienvenida y sesión persistente — SCRUM-28
+- [ ] Backend: migraciones de identity y tokens con rotación → R5, R6 · SCRUM-36
+- [ ] Mobile: `SecureStore` expect/actual → R5 · SCRUM-37
+- [ ] Mobile: cliente Ktor con refresh y `SessionRepository` → R6 · SCRUM-38
+- [ ] Mobile: splash, bienvenida y home provisorio → R0 · SCRUM-39
+
+### Registro con email y verificación por código — SCRUM-29
+- [ ] Backend: registro con Argon2id → R1, NF2 · SCRUM-40
+- [ ] Backend: códigos de 6 dígitos, email y verificación → R2 · SCRUM-41
+- [ ] Mobile: pantalla de registro → R1, NF1 · SCRUM-42
+- [ ] Mobile: pantalla de código y banner en el home → R2 · SCRUM-43
+
+### Login con email — SCRUM-30
+- [ ] Backend: login con rate limiting → R5, R7 · SCRUM-44
+- [ ] Mobile: pantalla de login → R5, R7 · SCRUM-45
+
+### Login con Google — SCRUM-31
+- [ ] Configurar Firebase y OAuth clients de Google (dev) → R3 · SCRUM-46
+- [ ] Backend: validación del `idToken` y vinculación → R3 · SCRUM-47
+- [ ] Mobile Android: Credential Manager → R3 · SCRUM-48
+- [ ] Mobile iOS: Google Sign-In (requiere Mac) → R3 · SCRUM-49
+
+### Recuperación de contraseña — SCRUM-32
+- [ ] Backend: forgot, verify y reset → R9, R10 · SCRUM-50
+- [ ] Mobile: email → código → nueva contraseña → R9 · SCRUM-51
+
+### Cerrar sesión — SCRUM-33
+- [ ] Backend: logout → R8 · SCRUM-52
+- [ ] Mobile: cerrar sesión y limpiar datos locales → R8 · SCRUM-53
+
+### Verificación
+- [ ] Test E2E del flujo de autenticación en Android → R0–R10 · SCRUM-35
+
+### Fase 2 (bloqueada por Apple Developer + Mac)
+- [ ] Sign in with Apple → R3, R4 · SCRUM-34
+
+## Fase 1 · Acceso del staff — epic SCRUM-7
+
+### Primer ADMIN — SCRUM-54
+- [ ] Backend: `ApplicationRunner` de bootstrap → R20 · SCRUM-57
+
+### Login y logout de staff — SCRUM-55
+- [ ] Backend: auth admin y seguridad por rol → R21, R24, P8 · SCRUM-58
+- [ ] BFF: sesión en servidor, CSRF y proxy con refresh → R21, R23, R24 · SCRUM-59
+- [ ] Admin web: login, layout protegido y logout → R21, R24 · SCRUM-60
+
+### Cambio de contraseña obligatorio — SCRUM-56
+- [ ] Backend: cambio de contraseña y bloqueo → R10, R22 · SCRUM-61
+- [ ] Admin web: pantalla de cambio obligatorio → R22 · SCRUM-62
+
+## Fase siguiente (sin tickets todavía)
+- [ ] Perfil: GET/PATCH con bloqueo de fecha de nacimiento + avatar → R11–R14
+- [ ] Eliminación de cuenta + `UserDeleted` → R15–R17
+- [ ] Búsqueda y ficha de socios en el admin; desactivar cuenta → R18, R19
+- [ ] Gestión de usuarios staff (alta, roles, reseteo de contraseña)
+- [ ] Revisar checklists de App Store (eliminación de cuenta, Sign in with Apple) y Play Store (Data safety)

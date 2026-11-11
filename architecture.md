@@ -53,8 +53,10 @@ Los roles de staff son jerárquicos: `ADMIN ⊃ MANAGER ⊃ STAFF`. Un usuario s
   - Access token JWT firmado (RS256), duración de 15 minutos.
   - Refresh token opaco, duración de 30 días, con **rotación**: cada uso emite uno nuevo e invalida el anterior. Si se reutiliza un refresh token ya rotado, se revoca toda la familia de tokens.
   - En el dispositivo, los tokens se guardan en Keystore (Android) o Keychain (iOS).
-- **Métodos de login**: email + contraseña, Google y Sign in with Apple. Apple es obligatorio en iOS si se ofrece login social.
-- **Staff**: login en el admin vía BFF. El BFF guarda la sesión en una cookie httpOnly y llama al backend con el JWT del usuario staff.
+- **Métodos de login**: email + contraseña, Google y Sign in with Apple. Apple es obligatorio en iOS si se ofrece login social, así que debe estar listo **antes de publicar en el App Store**. Se implementa cuando esté la cuenta de Apple Developer; hasta entonces la app iOS ofrece email y Google.
+- **Códigos por email**: la verificación de email y la recuperación de contraseña usan un **código de 6 dígitos** que el socio tipea en la app, no un enlace. Así no se necesita dominio propio ni App Links / Universal Links, y el flujo se prueba en local con Mailpit.
+- **Staff**: login en el admin vía BFF. El BFF llama a `POST /api/admin/v1/auth/login`, guarda el access y el refresh token del staff **en una sesión del lado del servidor** y le entrega al navegador solo una cookie httpOnly con el ID de sesión (más un token CSRF). El navegador nunca ve los JWT.
+- **Primer ADMIN**: al arrancar, si no existe ninguna cuenta `ADMIN`, el backend crea una con `BOOTSTRAP_ADMIN_EMAIL` y `BOOTSTRAP_ADMIN_PASSWORD`. Esa cuenta debe cambiar la contraseña en el primer login.
 
 ## 4. Código de socio (QR)
 
@@ -104,18 +106,39 @@ Ver detalle en [`features/02-loyalty-points/design.md`](features/02-loyalty-poin
 
 ```
 cafe-app/
-├── backend/            # Spring Boot (Gradle)
-├── mobile/             # KMP
-│   ├── shared/         # domain, data (Ktor, Room), presentation (ViewModels)
-│   ├── composeApp/     # UI Compose Multiplatform + entry Android
-│   └── iosApp/         # wrapper Xcode
+├── backend/            # Spring Boot 4.1 (Gradle)
+├── mobile/             # KMP (Gradle)
+│   ├── shared/         # KMP: domain, data (Ktor), presentation (ViewModels) y ui (Compose)
+│   ├── androidApp/     # Entrada Android: Application, Activity, flavors dev/prod
+│   └── iosApp/         # Proyecto Xcode generado con XcodeGen (project.yml)
 ├── admin-bff/          # Node.js
 ├── admin-web/          # React
 ├── api/                # openapi-mobile.yaml, openapi-admin.yaml
+├── infra/              # scripts de init de los servicios locales
+├── scripts/            # utilidades del repo
+├── docker-compose.yml  # entorno local
 └── specs/              # este directorio
 ```
 
-## 8. Glosario
+**Por qué `androidApp` separado:** desde AGP 9 el plugin de aplicación Android no puede aplicarse en un módulo multiplataforma. Es la estructura por defecto actual de JetBrains para proyectos KMP. Consecuencia: los *flavors* (`dev`/`prod`) y `BuildConfig` existen solo en `androidApp`; `shared` recibe la configuración (URL base, versión) por inyección de dependencias (`AppConfig`).
+
+Los specs se importaron al monorepo con su historial (`scripts/bootstrap-repo.ps1`). El repo `app-spec` queda archivado.
+
+## 8. Identificadores
+
+| Qué | Valor |
+|---|---|
+| Nombre visible de la app | **Maná App** (en dev: "Maná App (dev)") |
+| Android `applicationId` | `mana.mobile.app` (flavor `dev`: `mana.mobile.app.dev`) |
+| iOS bundle ID | `mana.mobile.app` (configuración dev: `mana.mobile.app.dev`) |
+| Paquete raíz Kotlin (mobile) | `mana.mobile.app` |
+| Paquete raíz Java (backend) | `mana.backend` (módulos: `mana.backend.identity`, `mana.backend.profile`, …) |
+| Esquema de deep links | `mana://` |
+| Repositorio | Monorepo `cafe-app` en GitHub; CI con GitHub Actions |
+
+El `applicationId` y el bundle ID **no se pueden cambiar** después de publicar en las tiendas.
+
+## 9. Glosario
 
 | Término | Definición |
 |---|---|

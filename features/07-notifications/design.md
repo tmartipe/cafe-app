@@ -94,22 +94,22 @@ create table notification_campaign (
 
 | Evento | Grupo | Destinatarios | Ejemplo de texto | Deep link |
 |---|---|---|---|---|
-| `PointsEarned` | ACCOUNT_ACTIVITY | Socio | "Sumaste 12 puntos ☕ Ya tenés 152." | `cafeapp://card` |
-| `RewardRedeemed` | ACCOUNT_ACTIVITY | Socio | "¡Disfrutá tu café chico! Usaste 80 puntos." | `cafeapp://card/movements` |
-| `PointsExpiringSoon` | ACCOUNT_ACTIVITY | Socio | "Tus 140 puntos vencen el 26/11. ¡Usalos!" | `cafeapp://rewards` |
-| `CreditsAdded` | ACCOUNT_ACTIVITY | Socio | "Se acreditaron $10.000. Saldo: $15.500." | `cafeapp://credits` |
-| `CreditsSpent` | ACCOUNT_ACTIVITY | Socio | "Pagaste $4.500 con créditos. Saldo: $11.000." | `cafeapp://credits` |
-| `CouponAssigned` / `CouponsAssignedBatch` | COUPONS | Socio(s) | "Tenés un cupón nuevo: 20% en tu café." | `cafeapp://coupons/{id}` |
-| `CouponExpiringSoon` | COUPONS | Socio | "Tu cupón vence en 3 días." | `cafeapp://coupons/{id}` |
-| `EventPublished` | NEW_EVENTS (marketing) | Suscriptos a la categoría | "Nuevo: Jazz en vivo, viernes 21 h." | `cafeapp://events/{id}` |
-| `EventChanged` | MY_EVENTS | Confirmados | "Cambió el horario de Jazz en vivo: ahora 22 h." | `cafeapp://events/{id}` |
-| `EventCancelled` | MY_EVENTS | Confirmados | "Se canceló Jazz en vivo. {mensaje}" | `cafeapp://events/{id}` |
-| `EventReminderDue` | MY_EVENTS | Socio | "Mañana: Jazz en vivo a las 21 h." | `cafeapp://events/{id}` |
-| `TournamentPublished` | NEW_TOURNAMENTS (marketing) | Suscriptos | "Nuevo torneo de Catan. Inscripción abierta." | `cafeapp://tournaments/{id}` |
-| `TournamentRegistrationConfirmed` | MY_EVENTS | Socio | "¡Estás inscripto en el torneo de Catan!" (o "Se liberó un lugar…") | `cafeapp://tournaments/{id}` |
-| `TournamentChanged` / `TournamentCancelled` | MY_EVENTS | Inscriptos + lista de espera | "Cambió el torneo de Catan…" | `cafeapp://tournaments/{id}` |
-| `TournamentReminderDue` | MY_EVENTS | Inscriptos | "Mañana es el torneo. Hacé check-in desde las 18 h." | `cafeapp://tournaments/{id}` |
-| `TournamentResultsPublished` | MY_EVENTS | Participantes | "Ya están los resultados del torneo de Catan." | `cafeapp://tournaments/{id}` |
+| `PointsEarned` | ACCOUNT_ACTIVITY | Socio | "Sumaste 12 puntos ☕ Ya tenés 152." | `mana://card` |
+| `RewardRedeemed` | ACCOUNT_ACTIVITY | Socio | "¡Disfrutá tu café chico! Usaste 80 puntos." | `mana://card/movements` |
+| `PointsExpiringSoon` | ACCOUNT_ACTIVITY | Socio | "Tus 140 puntos vencen el 26/11. ¡Usalos!" | `mana://rewards` |
+| `CreditsAdded` | ACCOUNT_ACTIVITY | Socio | "Se acreditaron $10.000. Saldo: $15.500." | `mana://credits` |
+| `CreditsSpent` | ACCOUNT_ACTIVITY | Socio | "Pagaste $4.500 con créditos. Saldo: $11.000." | `mana://credits` |
+| `CouponAssigned` / `CouponsAssignedBatch` | COUPONS | Socio(s) | "Tenés un cupón nuevo: 20% en tu café." | `mana://coupons/{id}` |
+| `CouponExpiringSoon` | COUPONS | Socio | "Tu cupón vence en 3 días." | `mana://coupons/{id}` |
+| `EventPublished` | NEW_EVENTS (marketing) | Suscriptos a la categoría | "Nuevo: Jazz en vivo, viernes 21 h." | `mana://events/{id}` |
+| `EventChanged` | MY_EVENTS | Confirmados | "Cambió el horario de Jazz en vivo: ahora 22 h." | `mana://events/{id}` |
+| `EventCancelled` | MY_EVENTS | Confirmados | "Se canceló Jazz en vivo. {mensaje}" | `mana://events/{id}` |
+| `EventReminderDue` | MY_EVENTS | Socio | "Mañana: Jazz en vivo a las 21 h." | `mana://events/{id}` |
+| `TournamentPublished` | NEW_TOURNAMENTS (marketing) | Suscriptos | "Nuevo torneo de Catan. Inscripción abierta." | `mana://tournaments/{id}` |
+| `TournamentRegistrationConfirmed` | MY_EVENTS | Socio | "¡Estás inscripto en el torneo de Catan!" (o "Se liberó un lugar…") | `mana://tournaments/{id}` |
+| `TournamentChanged` / `TournamentCancelled` | MY_EVENTS | Inscriptos + lista de espera | "Cambió el torneo de Catan…" | `mana://tournaments/{id}` |
+| `TournamentReminderDue` | MY_EVENTS | Inscriptos | "Mañana es el torneo. Hacé check-in desde las 18 h." | `mana://tournaments/{id}` |
+| `TournamentResultsPublished` | MY_EVENTS | Participantes | "Ya están los resultados del torneo de Catan." | `mana://tournaments/{id}` |
 
 Los textos se definen en plantillas (`messages_es_AR.properties`) con parámetros, no en código.
 
@@ -160,7 +160,7 @@ La audiencia de segmento reutiliza el resolvedor de segmentos de `coupons` (CPN-
 ## Mobile
 - **FCM en KMP:** librería KMPNotifier o `expect/actual` sobre Firebase Messaging (Android) y el SDK de Firebase para iOS vía SPM, con delegados de `UNUserNotificationCenter`.
 - **Pedido de permiso** (R2): `NotificationPermissionController` expect/actual (`POST_NOTIFICATIONS` en Android 13+, `requestAuthorization` en iOS), invocado desde los ViewModels de los "momentos de valor" a través de un `PermissionPromptCoordinator` que recuerda si ya se pidió.
-- **Deep links:** un `DeepLinkRouter` en `commonMain` traduce `cafeapp://…` a rutas de Navigation Compose. Se usa desde la notificación tocada, la bandeja y los enlaces externos (App Links / Universal Links en una fase posterior).
+- **Deep links:** un `DeepLinkRouter` en `commonMain` traduce `mana://…` a rutas de Navigation Compose. Se usa desde la notificación tocada, la bandeja y los enlaces externos (App Links / Universal Links en una fase posterior).
 - **Canales Android:** un canal por grupo (`account_activity`, `coupons`, `my_events`, `marketing`), para que el usuario también los pueda controlar desde los ajustes del sistema.
 - **Notificación en primer plano:** si la app está abierta, se muestra un snackbar en lugar del push del sistema y se actualiza el contador.
 

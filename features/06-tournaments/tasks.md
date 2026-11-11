@@ -26,7 +26,7 @@
 - [ ] **6.19** Detalle con botón de estado (inscribirse, lista de espera, cancelar) y formulario de dato adicional. → R9–R12
 - [ ] **6.20** Podio y resultados. → R20
 - [ ] **6.21** Historial de torneos en el perfil. → R22
-- [ ] **6.22** Deep link `cafeapp://tournaments/{id}`. → R13, R15
+- [ ] **6.22** Deep link `mana://tournaments/{id}`. → R13, R15
 - [ ] **6.23** Torneos con inscripción abierta en el home. → arquitectura §5
 
 ## Verificación

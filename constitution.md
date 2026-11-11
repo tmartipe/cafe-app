@@ -6,15 +6,17 @@ Principios que aplican a todas las features. Si un spec de feature contradice es
 
 | Capa | Tecnología |
 |---|---|
-| Backend | Java 21, Spring Boot 3.x, Spring Security (resource server JWT), Spring Data JPA, Spring Modulith |
+| Backend | Java 21, Spring Boot 4.1.x (Spring Framework 7), Spring Security 7 (resource server JWT), Spring Data JPA + Hibernate 7, Spring Modulith 2.1.x, Jackson 3 |
 | Base de datos | PostgreSQL 16, migraciones con Flyway |
-| Mobile | Kotlin Multiplatform + Compose Multiplatform (Android e iOS) |
-| Mobile: librerías | Ktor Client, kotlinx.serialization, Koin, Room KMP, Navigation Compose, kotlinx-datetime |
+| Mobile | Kotlin Multiplatform + Compose Multiplatform 1.12 (Android e iOS); Kotlin 2.4, Android Gradle Plugin 9.3, Gradle 9.5 |
+| Mobile: librerías | Ktor Client, kotlinx.serialization, Koin, Room KMP (se agrega con la primera feature que persiste datos), Navigation Compose, kotlinx-datetime |
 | Admin panel | React + TypeScript |
 | BFF admin | Node.js (TypeScript), sesión en cookie httpOnly; habla con `/api/admin/v1` |
 | Push | Firebase Cloud Messaging (APNs para iOS por debajo) |
 | Archivos | Almacenamiento de objetos compatible con S3 (imágenes de eventos, torneos y avatares) |
 | Contratos | OpenAPI 3.1: fuente de verdad de la API |
+| CI | GitHub Actions (backend, mobile, BFF, admin web y lint del contrato OpenAPI) |
+| Entorno local | Docker Compose: PostgreSQL, SeaweedFS (S3) y Mailpit (`docker-compose.yml`). Tests de integración con Testcontainers. |
 
 ## 2. Principios
 
@@ -51,7 +53,8 @@ Cada criterio de aceptación tiene al menos un test que lo referencia por ID, po
 ## 3. Convenciones de código
 
 - **Backend**: un módulo de Spring Modulith por feature (`identity`, `profile`, `loyalty`, `credits`, `coupons`, `events`, `tournaments`, `notifications`). Los módulos se comunican por eventos de dominio (`ApplicationEventPublisher` + `@ApplicationModuleListener`), no por acceso directo a repositorios ajenos.
-- **Mobile**: arquitectura por capas en `shared/` (`domain`, `data`, `presentation`) y UI en `composeApp/`. Usa ViewModel + `StateFlow` con estado inmutable de pantalla. El código específico de plataforma va en `expect/actual`, en el mínimo posible.
+- **Mobile**: arquitectura por capas en `shared/` (`domain`, `data`, `presentation`, `ui`) y entradas por plataforma en `androidApp/` e `iosApp/`. Usa ViewModel + `StateFlow` con estado inmutable de pantalla. El código específico de plataforma va en `expect/actual`, en el mínimo posible.
+- **Spring Boot 4**: usar Jackson 3 (paquetes `tools.jackson.*`), no el módulo deprecado de compatibilidad con Jackson 2. Los tests web usan `MockMvc` o `RestTestClient`.
 - **Errores**: siempre RFC 9457 (Problem Details), con un `code` estable legible por máquina (ej. `POINTS_INSUFFICIENT`).
 - **IDs públicos**: UUIDv7 en la API. Los IDs internos autoincrementales nunca se exponen.
 - **Idioma**: código en inglés, UI en español (es-AR) con strings externalizados desde el día uno.

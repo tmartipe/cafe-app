@@ -26,7 +26,7 @@
 - [ ] **5.19** Detalle de evento con confirmar/cancelar y estados de error (lleno, cerrado). → R11, R13–R15
 - [ ] **5.20** "Agregar al calendario" expect/actual (Android `CalendarContract`, iOS EventKitUI). → R16
 - [ ] **5.21** Cache offline del calendario en Room. → R12
-- [ ] **5.22** Deep link `cafeapp://events/{id}`. → R17
+- [ ] **5.22** Deep link `mana://events/{id}`. → R17
 - [ ] **5.23** "Próximo evento" en el home. → arquitectura §5
 
 ## Verificación
