@@ -1,0 +1,14 @@
+# Perfil para correr desde el IDE contra el docker-compose.yml de la raíz.
+# Activar con SPRING_PROFILES_ACTIVE=local (o en la run configuration de IntelliJ).
+spring:
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/cafe}
+    username: ${POSTGRES_USER:cafe}
+    password: ${POSTGRES_PASSWORD:cafe}
+  mail:
+    host: ${SPRING_MAIL_HOST:localhost}
+    port: ${SPRING_MAIL_PORT:1025}
+
+logging:
+  level:
+    mana.backend: DEBUG

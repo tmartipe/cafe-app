@@ -1,0 +1,53 @@
+# Proyecto Xcode descrito con XcodeGen. En la Mac:
+#   brew install xcodegen
+#   cd mobile/iosApp && xcodegen generate && open iosApp.xcodeproj
+# El .xcodeproj generado no se commitea (ver .gitignore).
+name: iosApp
+options:
+  bundleIdPrefix: mana.mobile
+  deploymentTarget:
+    iOS: "16.0"
+settings:
+  base:
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+targets:
+  iosApp:
+    type: application
+    platform: iOS
+    sources:
+      - iosApp
+    info:
+      path: iosApp/Info.plist
+      properties:
+        CFBundleDisplayName: $(APP_DISPLAY_NAME)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        CADisableMinimumFrameDurationOnPhone: true
+        API_BASE_URL: $(API_BASE_URL)
+        CFBundleURLTypes:
+          - CFBundleURLName: mana.mobile.app
+            CFBundleURLSchemes: [mana]
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true   # permite http://localhost en el simulador
+    settings:
+      base:
+        FRAMEWORK_SEARCH_PATHS: $(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)
+        OTHER_LDFLAGS: [-framework, Shared]
+      configs:
+        Debug:
+          PRODUCT_BUNDLE_IDENTIFIER: mana.mobile.app.dev
+          APP_DISPLAY_NAME: Maná App (dev)
+          API_BASE_URL: http://localhost:8080
+        Release:
+          PRODUCT_BUNDLE_IDENTIFIER: mana.mobile.app
+          APP_DISPLAY_NAME: Maná App
+          API_BASE_URL: https://api.mana.example
+    preBuildScripts:
+      - name: Compilar framework Shared (Kotlin)
+        script: |
+          cd "$SRCROOT/.."
+          ./gradlew :shared:embedAndSignAppleFrameworkForXcode
+        basedOnDependencyAnalysis: false

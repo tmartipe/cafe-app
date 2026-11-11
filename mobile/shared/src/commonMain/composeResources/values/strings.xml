@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Idioma por defecto: español (Argentina). constitution §3: strings externalizados desde el día uno. -->
+<resources>
+    <string name="app_name">Maná App</string>
+    <string name="skeleton_subtitle">Sumá puntos, usá tus cupones y enterate de los eventos.</string>
+</resources>

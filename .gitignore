@@ -1,0 +1,48 @@
+# --- Secretos y variables locales ---
+.env
+.env.*
+!.env.example
+secrets/
+*-firebase-adminsdk-*.json
+*.p8
+*.jks
+*.keystore
+!debug.keystore
+
+# --- IDEs ---
+.idea/
+*.iml
+.vscode/*
+!.vscode/extensions.json
+.fleet/
+
+# --- Gradle / Kotlin / Android ---
+.gradle/
+.kotlin/
+build/
+local.properties
+captures/
+*.apk
+*.aab
+
+# --- iOS / Xcode ---
+mobile/iosApp/*.xcodeproj/
+mobile/iosApp/*.xcworkspace/
+xcuserdata/
+DerivedData/
+*.xcuserstate
+
+# --- Node ---
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+npm-debug.log*
+
+# --- Obsidian (specs) ---
+specs/.obsidian/workspace*.json
+specs/.obsidian/cache
+
+# --- Sistema operativo ---
+.DS_Store
+Thumbs.db

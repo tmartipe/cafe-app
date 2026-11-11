@@ -1,0 +1,25 @@
+:root {
+  --espresso: #3e2723;
+  --crema: #d7a86e;
+  --leche: #fff8f0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--espresso);
+  background: var(--leche);
+}
+
+body {
+  margin: 0;
+}
+
+.layout__header {
+  padding: 12px 24px;
+  background: var(--espresso);
+  color: var(--leche);
+  font-weight: 600;
+}
+
+.layout__main {
+  padding: 24px;
+  max-width: 960px;
+  margin: 0 auto;
+}
