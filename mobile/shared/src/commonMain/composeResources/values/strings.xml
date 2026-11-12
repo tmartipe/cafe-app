@@ -3,4 +3,7 @@
 <resources>
     <string name="app_name">Maná App</string>
     <string name="skeleton_subtitle">Sumá puntos, usá tus cupones y enterate de los eventos.</string>
+    <string name="startup_update_title">Actualizá Maná App</string>
+    <string name="startup_update_body">Esta versión ya no es compatible. Actualizá la app para seguir sumando puntos y usando tus beneficios.</string>
+    <string name="startup_update_button">Actualizar</string>
 </resources>

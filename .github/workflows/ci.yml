@@ -294,9 +294,11 @@ jobs:
           RESULTS: ${{ toJSON(needs) }}
         run: |
           echo "$RESULTS" | jq -r 'to_entries[] | "\(.key)\t\(.value.result)"' | column -t
-          failed=$(echo "$RESULTS" | jq -r '[to_entries[] | select(.value.result == "failure" or .value.result == "cancelled") | .key] | join(", ")')
+          # Solo success o skipped cuentan como OK. Cualquier otro resultado (failure, cancelled,
+          # abandoned porque no hubo runner, etc.) significa que el job no se verificó.
+          failed=$(echo "$RESULTS" | jq -r '[to_entries[] | select(.value.result != "success" and .value.result != "skipped") | "\(.key) (\(.value.result))"] | join(", ")')
           if [ -n "$failed" ]; then
-            echo "::error::Fallaron: $failed"
+            echo "::error::No pasaron: $failed"
             exit 1
           fi
           echo "Todo OK (los jobs omitidos no tenían cambios en su carpeta)."
