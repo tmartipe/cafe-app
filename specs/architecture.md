@@ -11,10 +11,10 @@ flowchart LR
 
   BFF[BFF admin<br/>Node.js]
 
-  subgraph Backend[Spring Boot - monolito modular]
+  subgraph Backend[Spring Boot - monolito por capas]
     MAPI["/api/mobile/v1"]
     AAPI["/api/admin/v1"]
-    MOD[Módulos de dominio<br/>identity · profile · loyalty · credits<br/>coupons · events · tournaments · notifications]
+    MOD[Dominios<br/>identity · profile · loyalty · credits<br/>coupons · events · tournaments · notifications]
     JOBS[Jobs programados<br/>vencimientos · campañas · recordatorios]
   end
 
@@ -95,9 +95,12 @@ Ver detalle en [`features/02-loyalty-points/design.md`](features/02-loyalty-poin
 
 `GET /api/mobile/v1/home` devuelve en una sola llamada el saldo de puntos, el saldo de créditos, los cupones activos (top 3), el próximo evento, los torneos con inscripción abierta y la cantidad de notificaciones no leídas. Cada sección es opcional y se omite si su módulo falla, para que el home cargue igual.
 
-## 6. Módulos backend
+## 6. Dominios del backend
 
-| Módulo | Responsabilidad | Publica eventos |
+El código está organizado por capas (constitution §3). Estos dominios son agrupaciones lógicas: definen qué service es dueño de cada dato y qué eventos se publican. En los specs, "módulo X" significa "el dominio X" y "interfaz pública" significa "el service de ese dominio".
+
+
+| Dominio | Responsabilidad | Publica eventos |
 |---|---|---|
 | `identity` | Cuentas, credenciales, tokens, roles, `member_secret` | `UserRegistered`, `EmailVerified`, `UserDeleted` |
 | `profile` | Datos personales y avatar | `ProfileUpdated` |
@@ -138,7 +141,7 @@ Los specs se importaron al monorepo con su historial (`scripts/bootstrap-repo.ps
 | Android `applicationId` | `mana.mobile.app` (flavor `dev`: `mana.mobile.app.dev`) |
 | iOS bundle ID | `mana.mobile.app` (configuración dev: `mana.mobile.app.dev`) |
 | Paquete raíz Kotlin (mobile) | `mana.mobile.app` |
-| Paquete raíz Java (backend) | `mana.backend` (módulos: `mana.backend.identity`, `mana.backend.profile`, …) |
+| Paquete raíz Java (backend) | `mana.backend`, por capas (`controller`, `service`, `repository`, …) |
 | Esquema de deep links | `mana://` |
 | Repositorio | Monorepo `cafe-app` en GitHub; CI con GitHub Actions |
 

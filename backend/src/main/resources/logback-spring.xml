@@ -4,9 +4,9 @@
   contraseñas, tokens, códigos y secretos nunca llegan al log (AUTH-NF3).
 -->
 <configuration>
-    <conversionRule conversionWord="m" class="mana.backend.platform.logging.MaskingMessageConverter"/>
-    <conversionRule conversionWord="msg" class="mana.backend.platform.logging.MaskingMessageConverter"/>
-    <conversionRule conversionWord="message" class="mana.backend.platform.logging.MaskingMessageConverter"/>
+    <conversionRule conversionWord="m" class="mana.backend.common.logging.MaskingMessageConverter"/>
+    <conversionRule conversionWord="msg" class="mana.backend.common.logging.MaskingMessageConverter"/>
+    <conversionRule conversionWord="message" class="mana.backend.common.logging.MaskingMessageConverter"/>
 
     <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
     <include resource="org/springframework/boot/logging/logback/console-appender.xml"/>
