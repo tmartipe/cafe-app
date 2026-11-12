@@ -1,0 +1,275 @@
+openapi: 3.1.0
+info:
+  title: Maná App · BFF del admin
+  version: 1.0.0
+  description: |
+    Contrato que consume el **admin web**. El BFF guarda la sesión del staff del lado del servidor
+    y le entrega al navegador solo una cookie httpOnly con el ID de sesión (AUTH-R21).
+
+    - **Sesión:** cookie `mana_admin_sid` (httpOnly, `Secure` salvo en `localhost`, `SameSite=Lax`).
+      Vence a las 12 h sin uso o a los 7 días desde el login (AUTH-R23).
+    - **CSRF:** todo método distinto de `GET` exige el header `X-CSRF-Token` con el valor que
+      devuelven `POST /bff/login` y `GET /bff/session` (excepto el propio login).
+    - **Errores:** RFC 9457, mismo formato que la API (ver `common.yaml`). Los errores del backend
+      se reenvían sin cambios.
+    - **Proxy:** `/bff/api/{ruta}` reenvía a `/api/admin/v1/{ruta}` agregando el JWT del staff,
+      `X-BFF-Key` y `X-Forwarded-For`. La forma de esas rutas está en `openapi-admin.yaml`;
+      no se repiten acá porque OpenAPI no admite rutas comodín.
+
+    Spec: `specs/features/01-auth-profiles/design.md` → "Sesión de staff en el BFF".
+servers:
+  - url: http://localhost:5173
+    description: Local, a través del proxy de Vite (mismo origen que el admin web)
+  - url: http://127.0.0.1:3001
+    description: Local, BFF directo
+
+tags:
+  - name: health
+  - name: session
+    description: Login, sesión y logout del staff
+
+security:
+  - sessionCookie: []
+    csrfToken: []
+
+paths:
+  /bff/health:
+    get:
+      tags: [health]
+      operationId: getBffHealth
+      summary: Estado del BFF
+      security: []
+      responses:
+        '200':
+          description: El BFF está arriba.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+              example:
+                status: UP
+
+  /bff/login:
+    post:
+      tags: [session]
+      operationId: bffLogin
+      summary: Iniciar sesión de staff
+      description: |
+        Llama a `POST /api/admin/v1/auth/login`, crea la sesión y responde con la cookie.
+        Una cuenta `CUSTOMER` recibe el mismo error que una credencial inválida (AUTH-R21).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            example:
+              email: admin@mana.local
+              password: cambiar-en-el-primer-login
+      responses:
+        '200':
+          description: Sesión creada.
+          headers:
+            Set-Cookie:
+              description: '`mana_admin_sid=…; HttpOnly; Secure; SameSite=Lax; Path=/`'
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionInfo'
+              example:
+                user:
+                  id: 0193a6d2-7c4e-7b1a-9f00-3c2d1e0f4a5b
+                  email: admin@mana.local
+                  firstName: Administrador
+                  role: ADMIN
+                  mustChangePassword: true
+                csrfToken: c3f1a9e2b7d84c6f9a0e1b2c3d4e5f60
+        '400':
+          $ref: './common.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InvalidCredentials'
+        '403':
+          $ref: './common.yaml#/components/responses/Forbidden'
+        '429':
+          $ref: './common.yaml#/components/responses/TooManyRequests'
+
+  /bff/session:
+    get:
+      tags: [session]
+      operationId: getBffSession
+      summary: Sesión actual
+      description: |
+        Devuelve el staff logueado y el token CSRF vigente. El admin web lo llama al cargar
+        para decidir si muestra el login, el cambio de contraseña obligatorio o el panel.
+      security:
+        - sessionCookie: []
+      responses:
+        '200':
+          description: Hay una sesión válida.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionInfo'
+        '401':
+          $ref: './common.yaml#/components/responses/Unauthorized'
+
+  /bff/logout:
+    post:
+      tags: [session]
+      operationId: bffLogout
+      summary: Cerrar sesión
+      description: |
+        Revoca el refresh token en el backend, destruye la sesión y borra la cookie (AUTH-R24).
+        Responde `204` aunque la sesión ya no exista.
+      responses:
+        '204':
+          description: Sesión cerrada.
+          headers:
+            Set-Cookie:
+              description: Cookie `mana_admin_sid` vencida.
+              schema:
+                type: string
+        '403':
+          $ref: '#/components/responses/CsrfInvalid'
+
+  /bff/password/change:
+    post:
+      tags: [session]
+      operationId: bffChangePassword
+      summary: Cambiar la contraseña del staff
+      description: |
+        Llama a `POST /api/admin/v1/auth/password/change` y guarda en la sesión el par de
+        tokens nuevo que devuelve el backend (AUTH-R22). Por eso es propio del BFF y no pasa
+        por el proxy `/bff/api`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+            example:
+              currentPassword: cambiar-en-el-primer-login
+              newPassword: una-contraseña-nueva-y-larga
+      responses:
+        '200':
+          description: Contraseña cambiada; `mustChangePassword` queda en `false`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+              example:
+                user:
+                  id: 0193a6d2-7c4e-7b1a-9f00-3c2d1e0f4a5b
+                  email: admin@mana.local
+                  firstName: Administrador
+                  role: ADMIN
+                  mustChangePassword: false
+        '400':
+          $ref: './common.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: './common.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/CsrfInvalid'
+        '422':
+          description: |
+            `AUTH_CURRENT_PASSWORD_INVALID` (la contraseña actual no coincide) o
+            `AUTH_PASSWORD_REUSED` (la nueva es igual a la actual).
+          content:
+            application/problem+json:
+              schema:
+                $ref: './common.yaml#/components/schemas/Problem'
+              example:
+                type: about:blank
+                title: La contraseña actual no es correcta
+                status: 422
+                code: AUTH_CURRENT_PASSWORD_INVALID
+        '429':
+          $ref: './common.yaml#/components/responses/TooManyRequests'
+
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: mana_admin_sid
+      description: ID de sesión del BFF. Los JWT del staff nunca llegan al navegador.
+    csrfToken:
+      type: apiKey
+      in: header
+      name: X-CSRF-Token
+      description: Obligatorio en métodos distintos de `GET` (double submit).
+
+  schemas:
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [UP]
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      additionalProperties: false
+      properties:
+        email:
+          $ref: './common.yaml#/components/schemas/Email'
+        password:
+          $ref: './common.yaml#/components/schemas/Password'
+
+    ChangePasswordRequest:
+      type: object
+      required: [currentPassword, newPassword]
+      additionalProperties: false
+      properties:
+        currentPassword:
+          $ref: './common.yaml#/components/schemas/Password'
+        newPassword:
+          $ref: './common.yaml#/components/schemas/NewPassword'
+
+    SessionInfo:
+      type: object
+      required: [user, csrfToken]
+      properties:
+        user:
+          $ref: './common.yaml#/components/schemas/StaffUser'
+        csrfToken:
+          type: string
+          minLength: 16
+          maxLength: 128
+
+    UserResponse:
+      type: object
+      required: [user]
+      properties:
+        user:
+          $ref: './common.yaml#/components/schemas/StaffUser'
+
+  responses:
+    InvalidCredentials:
+      description: Email o contraseña incorrectos, o la cuenta no es de staff (`AUTH_INVALID_CREDENTIALS`).
+      content:
+        application/problem+json:
+          schema:
+            $ref: './common.yaml#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Email o contraseña incorrectos
+            status: 401
+            code: AUTH_INVALID_CREDENTIALS
+
+    CsrfInvalid:
+      description: Falta el header `X-CSRF-Token` o no coincide con la sesión (`BFF_CSRF_INVALID`).
+      content:
+        application/problem+json:
+          schema:
+            $ref: './common.yaml#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: La sesión no es válida. Recargá la página.
+            status: 403
+            code: BFF_CSRF_INVALID

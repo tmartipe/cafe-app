@@ -1,0 +1,284 @@
+openapi: 3.1.0
+info:
+  title: Maná App · API admin
+  version: 1.0.0
+  description: |
+    API del panel de staff. La consume **solo el BFF** (AUTH-R26):
+
+    - No se expone a internet; se accede por red interna.
+    - Toda request lleva `X-BFF-Key` con el secreto compartido `BFF_API_KEY`. Sin la clave, o
+      con una clave incorrecta, el backend responde `401` sin dar el motivo.
+    - El BFF reenvía la IP del navegador en `X-Forwarded-For`. El backend la usa para el rate
+      limiting y la auditoría (constitution P9) solo cuando la clave es válida (AUTH-R27).
+
+    **Sesión del staff (AUTH-R23):** el refresh token vence a las 12 h sin uso o a los 7 días
+    desde el login, lo que ocurra primero.
+
+    **Cambio de contraseña pendiente (AUTH-R22):** mientras el staff tenga
+    `mustChangePassword = true`, todo endpoint salvo `/auth/password/change`, `/auth/logout` y
+    `GET /me` responde `403 AUTH_PASSWORD_CHANGE_REQUIRED`.
+
+    Errores RFC 9457 (`common.yaml`). Spec: `specs/features/01-auth-profiles/`.
+servers:
+  - url: http://localhost:8080/api/admin/v1
+    description: Local (el BFF corre en la misma máquina)
+
+tags:
+  - name: auth
+    description: Login, tokens y contraseña del staff
+  - name: account
+    description: Cuenta del staff logueado
+
+security:
+  - bffKey: []
+    bearerAuth: []
+
+paths:
+  /auth/login:
+    parameters:
+      - $ref: '#/components/parameters/ForwardedFor'
+    post:
+      tags: [auth]
+      operationId: staffLogin
+      summary: Login de staff
+      description: |
+        Solo roles `STAFF`, `MANAGER` y `ADMIN`. Una cuenta `CUSTOMER` recibe el mismo error que
+        una credencial inválida (AUTH-R21). Límite: 5 intentos por minuto por email + IP del
+        navegador (`X-Forwarded-For`).
+      security:
+        - bffKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StaffLoginRequest'
+            example:
+              email: admin@mana.local
+              password: cambiar-en-el-primer-login
+      responses:
+        '200':
+          description: Sesión de staff iniciada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffSession'
+              example:
+                tokens:
+                  accessToken: eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoiQURNSU4ifQ.firma
+                  refreshToken: rt_staff_1a2b3c4d5e6f
+                  tokenType: Bearer
+                  expiresIn: 900
+                user:
+                  id: 0193a6d2-7c4e-7b1a-9f00-3c2d1e0f4a5b
+                  email: admin@mana.local
+                  firstName: Administrador
+                  role: ADMIN
+                  mustChangePassword: true
+        '400':
+          $ref: './common.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InvalidCredentials'
+        '403':
+          $ref: './common.yaml#/components/responses/Forbidden'
+        '429':
+          $ref: './common.yaml#/components/responses/TooManyRequests'
+
+  /auth/refresh:
+    parameters:
+      - $ref: '#/components/parameters/ForwardedFor'
+    post:
+      tags: [auth]
+      operationId: staffRefreshTokens
+      summary: Renovar los tokens del staff
+      description: |
+        Rota el refresh token (AUTH-R6). Falla si pasaron 12 h desde el último uso o 7 días
+        desde el login (AUTH-R23); el BFF entonces destruye la sesión.
+      security:
+        - bffKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './common.yaml#/components/schemas/RefreshTokenRequest'
+      responses:
+        '200':
+          description: Par de tokens nuevo.
+          content:
+            application/json:
+              schema:
+                $ref: './common.yaml#/components/schemas/TokenPair'
+        '400':
+          $ref: './common.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/RefreshInvalid'
+
+  /auth/logout:
+    parameters:
+      - $ref: '#/components/parameters/ForwardedFor'
+    post:
+      tags: [auth]
+      operationId: staffLogout
+      summary: Cerrar la sesión del staff
+      description: Revoca el refresh token (AUTH-R24). Idempotente.
+      security:
+        - bffKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './common.yaml#/components/schemas/RefreshTokenRequest'
+      responses:
+        '204':
+          description: Sesión cerrada (o ya estaba cerrada).
+        '400':
+          $ref: './common.yaml#/components/responses/BadRequest'
+
+  /auth/password/change:
+    parameters:
+      - $ref: '#/components/parameters/ForwardedFor'
+    post:
+      tags: [auth]
+      operationId: staffChangePassword
+      summary: Cambiar la contraseña del staff
+      description: |
+        Devuelve un par de tokens nuevo sin la restricción de cambio pendiente, para que la
+        sesión actual siga (AUTH-R22). Revoca las demás sesiones del staff (AUTH-R10).
+        Una contraseña actual incorrecta responde `422` (no `401`), para que el BFF no
+        interprete que la sesión venció.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+            example:
+              currentPassword: cambiar-en-el-primer-login
+              newPassword: una-contraseña-nueva-y-larga
+      responses:
+        '200':
+          description: Contraseña cambiada; tokens nuevos.
+          content:
+            application/json:
+              schema:
+                $ref: './common.yaml#/components/schemas/TokenPair'
+        '400':
+          $ref: './common.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: './common.yaml#/components/responses/Unauthorized'
+        '422':
+          description: |
+            `AUTH_CURRENT_PASSWORD_INVALID` (la contraseña actual no coincide) o
+            `AUTH_PASSWORD_REUSED` (la nueva es igual a la actual).
+          content:
+            application/problem+json:
+              schema:
+                $ref: './common.yaml#/components/schemas/Problem'
+              example:
+                type: about:blank
+                title: La contraseña nueva tiene que ser distinta de la actual
+                status: 422
+                code: AUTH_PASSWORD_REUSED
+        '429':
+          $ref: './common.yaml#/components/responses/TooManyRequests'
+
+  /me:
+    parameters:
+      - $ref: '#/components/parameters/ForwardedFor'
+    get:
+      tags: [account]
+      operationId: getStaffMe
+      summary: Staff logueado
+      description: Disponible aunque `mustChangePassword` sea `true`.
+      responses:
+        '200':
+          description: Datos del staff.
+          content:
+            application/json:
+              schema:
+                $ref: './common.yaml#/components/schemas/StaffUser'
+        '401':
+          $ref: './common.yaml#/components/responses/Unauthorized'
+
+components:
+  securitySchemes:
+    bffKey:
+      type: apiKey
+      in: header
+      name: X-BFF-Key
+      description: Secreto compartido entre el BFF y el backend (`BFF_API_KEY`). Obligatorio en todas las rutas.
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token del staff (15 min). Incluye el claim `role`.
+
+  parameters:
+    ForwardedFor:
+      name: X-Forwarded-For
+      in: header
+      required: false
+      description: |
+        IP del navegador del staff, agregada por el BFF. El backend toma el primer valor y solo
+        si `X-BFF-Key` es válido; si no, usa la IP de la conexión (AUTH-R27).
+      schema:
+        type: string
+        maxLength: 512
+      example: 190.0.2.10
+
+  schemas:
+    StaffLoginRequest:
+      type: object
+      required: [email, password]
+      additionalProperties: false
+      properties:
+        email:
+          $ref: './common.yaml#/components/schemas/Email'
+        password:
+          $ref: './common.yaml#/components/schemas/Password'
+
+    ChangePasswordRequest:
+      type: object
+      required: [currentPassword, newPassword]
+      additionalProperties: false
+      properties:
+        currentPassword:
+          $ref: './common.yaml#/components/schemas/Password'
+        newPassword:
+          $ref: './common.yaml#/components/schemas/NewPassword'
+
+    StaffSession:
+      type: object
+      required: [tokens, user]
+      properties:
+        tokens:
+          $ref: './common.yaml#/components/schemas/TokenPair'
+        user:
+          $ref: './common.yaml#/components/schemas/StaffUser'
+
+  responses:
+    InvalidCredentials:
+      description: Email o contraseña incorrectos, o la cuenta no es de staff (`AUTH_INVALID_CREDENTIALS`).
+      content:
+        application/problem+json:
+          schema:
+            $ref: './common.yaml#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Email o contraseña incorrectos
+            status: 401
+            code: AUTH_INVALID_CREDENTIALS
+
+    RefreshInvalid:
+      description: El refresh token no existe, venció (12 h sin uso o 7 días), fue revocado o ya se usó (`AUTH_REFRESH_INVALID`).
+      content:
+        application/problem+json:
+          schema:
+            $ref: './common.yaml#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Tu sesión venció
+            status: 401
+            code: AUTH_REFRESH_INVALID

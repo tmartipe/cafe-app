@@ -1,0 +1,866 @@
+openapi: 3.1.0
+info:
+  title: Maná App · API mobile
+  version: 1.0.0
+  description: |
+    API que consume la app de Android e iOS. Fuente de verdad del contrato (constitution P1).
+
+    **Versionado (constitution P6):** dentro de `/api/mobile/v1` solo hay cambios aditivos.
+    Los clientes deben ignorar campos y códigos de error que no conocen.
+
+    **Headers obligatorios en todas las rutas:** `X-App-Version` y `X-Platform`.
+    `Accept-Language` es opcional (por defecto `es-AR`).
+
+    **Errores:** RFC 9457 con `code` estable (`common.yaml` → `Problem`). Códigos HTTP según
+    `specs/architecture.md` §5.
+
+    Spec: `specs/features/01-auth-profiles/`.
+servers:
+  - url: http://localhost:8080/api/mobile/v1
+    description: Local (desde el emulador de Android, http://10.0.2.2:8080)
+  - url: https://api.mana.example/api/mobile/v1
+    description: Producción (dominio provisorio)
+
+tags:
+  - name: config
+    description: Configuración remota de la app
+  - name: auth
+    description: Registro, login, tokens y recuperación de contraseña
+  - name: account
+    description: Cuenta del socio
+
+security:
+  - bearerAuth: []
+
+paths:
+  /app-config:
+    parameters:
+      - $ref: '#/components/parameters/AppVersion'
+      - $ref: '#/components/parameters/Platform'
+      - $ref: '#/components/parameters/AcceptLanguage'
+    get:
+      tags: [config]
+      operationId: getAppConfig
+      summary: Configuración de la app para la plataforma
+      description: |
+        La app lo consulta en el splash. Si su versión es menor que `minSupportedVersion`,
+        muestra la pantalla de actualización obligatoria. `features` permite activar o
+        desactivar funciones sin publicar una versión nueva.
+      security: []
+      responses:
+        '200':
+          description: Configuración vigente para la plataforma de `X-Platform`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppConfig'
+              example:
+                minSupportedVersion: 0.1.0
+                latestVersion: 0.3.0
+                storeUrl: https://play.google.com/store/apps/details?id=mana.mobile.app
+                terms:
+                  version: '2026-11'
+                  termsUrl: https://mana.example/terminos
+                  privacyUrl: https://mana.example/privacidad
+                features:
+                  googleSignIn: true
+                  appleSignIn: false
+        '400':
+          $ref: './common.yaml#/components/responses/BadRequest'
+
+  /auth/register:
+    parameters:
+      - $ref: '#/components/parameters/AppVersion'
+      - $ref: '#/components/parameters/Platform'
+      - $ref: '#/components/parameters/AcceptLanguage'
+    post:
+      tags: [auth]
+      operationId: register
+      summary: Registro con email
+      description: |
+        Crea la cuenta y devuelve la sesión iniciada (AUTH-NF1). Envía el código de verificación
+        por email (AUTH-R2). El email queda sin verificar hasta `POST /auth/verify-email`.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+            example:
+              email: ana@example.com
+              password: una-contraseña-larga
+              firstName: Ana
+              acceptedTermsVersion: '2026-11'
+              device:
+                installationId: 0193a6d2-1111-7b1a-9f00-3c2d1e0f4a5b
+                platform: android
+                model: Pixel 8
+      responses:
+        '201':
+          description: Cuenta creada y sesión iniciada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSession'
+              example:
+                tokens:
+                  accessToken: eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIwMTkzIn0.firma
+                  refreshToken: rt_9f8e7d6c5b4a3210
+                  tokenType: Bearer
+                  expiresIn: 900
+                memberSecret: JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXPJBSW
+                isNewAccount: true
+                user:
+                  id: 0193a6d2-7c4e-7b1a-9f00-3c2d1e0f4a5b
+                  memberNumber: 10234
+                  firstName: Ana
+                  emailVerified: false
+        '400':
+          $ref: './common.yaml#/components/responses/BadRequest'
+        '409':
+          $ref: './common.yaml#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/TermsOutdated'
+        '429':
+          $ref: './common.yaml#/components/responses/TooManyRequests'
+
+  /auth/verify-email:
+    parameters:
+      - $ref: '#/components/parameters/AppVersion'
+      - $ref: '#/components/parameters/Platform'
+      - $ref: '#/components/parameters/AcceptLanguage'
+    post:
+      tags: [auth]
+      operationId: verifyEmail
+      summary: Verificar el email con el código de 6 dígitos
+      description: Cada código vence a los 30 minutos y admite 5 intentos (AUTH-R2).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyEmailRequest'
+            example:
+              code: '482913'
+      responses:
+        '204':
+          description: Email verificado.
+        '400':
+          $ref: './common.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: './common.yaml#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/EmailAlreadyVerified'
+        '422':
+          $ref: '#/components/responses/CodeRejected'
+
+  /auth/verify-email/resend:
+    parameters:
+      - $ref: '#/components/parameters/AppVersion'
+      - $ref: '#/components/parameters/Platform'
+      - $ref: '#/components/parameters/AcceptLanguage'
+    post:
+      tags: [auth]
+      operationId: resendVerificationEmail
+      summary: Reenviar el código de verificación
+      description: Máximo un reenvío por minuto. El código nuevo invalida el anterior (AUTH-R2).
+      responses:
+        '202':
+          description: Código reenviado.
+        '401':
+          $ref: './common.yaml#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/EmailAlreadyVerified'
+        '429':
+          $ref: './common.yaml#/components/responses/TooManyRequests'
+
+  /auth/login:
+    parameters:
+      - $ref: '#/components/parameters/AppVersion'
+      - $ref: '#/components/parameters/Platform'
+      - $ref: '#/components/parameters/AcceptLanguage'
+    post:
+      tags: [auth]
+      operationId: login
+      summary: Login con email y contraseña
+      description: |
+        Una cuenta de staff recibe el mismo error que una credencial inválida (constitution P8).
+        Un nuevo login del mismo usuario desde el mismo `installationId` reemplaza la sesión
+        anterior de ese dispositivo (AUTH-R25). Límite: 5 intentos por minuto por email + IP (AUTH-R7).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            example:
+              email: ana@example.com
+              password: una-contraseña-larga
+              device:
+                installationId: 0193a6d2-1111-7b1a-9f00-3c2d1e0f4a5b
+                platform: android
+      responses:
+        '200':
+          description: Sesión iniciada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSession'
+        '400':
+          $ref: './common.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/InvalidCredentials'
+        '403':
+          $ref: './common.yaml#/components/responses/Forbidden'
+        '429':
+          $ref: './common.yaml#/components/responses/TooManyRequests'
+
+  /auth/oauth/google:
+    parameters:
+      - $ref: '#/components/parameters/AppVersion'
+      - $ref: '#/components/parameters/Platform'
+      - $ref: '#/components/parameters/AcceptLanguage'
+    post:
+      tags: [auth]
+      operationId: loginWithGoogle
+      summary: Login o registro con Google
+      description: |
+        Crea la cuenta si no existe o la vincula por email (AUTH-R3). Si existe una cuenta con
+        ese email **sin verificar**, se vincula, se borra su contraseña y se revocan sus sesiones.
+        `acceptedTermsVersion` es obligatorio porque este mismo paso puede crear la cuenta
+        (la bienvenida muestra "Al continuar, aceptás los Términos y la Política de privacidad").
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GoogleLoginRequest'
+            example:
+              idToken: eyJhbGciOiJSUzI1NiIsImtpZCI6Imdvb2dsZSJ9.eyJzdWIiOiIxMTAifQ.firma
+              nonce: 3f2a1b0c9d8e7f6a5b4c3d2e1f0a9b8c
+              acceptedTermsVersion: '2026-11'
+              device:
+                installationId: 0193a6d2-1111-7b1a-9f00-3c2d1e0f4a5b
+                platform: android
+      responses:
+        '200':
+          description: Sesión iniciada. `isNewAccount` indica si se creó la cuenta.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSession'
+        '400':
+          $ref: './common.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/OAuthTokenInvalid'
+        '403':
+          $ref: './common.yaml#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/TermsOutdated'
+        '429':
+          $ref: './common.yaml#/components/responses/TooManyRequests'
+
+  /auth/oauth/apple:
+    parameters:
+      - $ref: '#/components/parameters/AppVersion'
+      - $ref: '#/components/parameters/Platform'
+      - $ref: '#/components/parameters/AcceptLanguage'
+    post:
+      tags: [auth]
+      operationId: loginWithApple
+      summary: Login o registro con Apple (fase 2)
+      description: |
+        **Fase 2 (SCRUM-34).** Mismo comportamiento que Google (AUTH-R3) más el email relay de
+        Apple (AUTH-R4). Apple entrega el nombre solo en el primer login, por eso la app lo envía.
+        Mientras `features.appleSignIn` sea `false`, el backend responde `404`.
+      x-phase: 2
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AppleLoginRequest'
+      responses:
+        '200':
+          description: Sesión iniciada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSession'
+        '400':
+          $ref: './common.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/OAuthTokenInvalid'
+        '403':
+          $ref: './common.yaml#/components/responses/Forbidden'
+        '404':
+          $ref: './common.yaml#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/TermsOutdated'
+        '429':
+          $ref: './common.yaml#/components/responses/TooManyRequests'
+
+  /auth/refresh:
+    parameters:
+      - $ref: '#/components/parameters/AppVersion'
+      - $ref: '#/components/parameters/Platform'
+      - $ref: '#/components/parameters/AcceptLanguage'
+    post:
+      tags: [auth]
+      operationId: refreshTokens
+      summary: Renovar los tokens
+      description: |
+        Rota el refresh token: el usado queda inválido (AUTH-R6). Si se presenta uno ya rotado,
+        se revoca toda la familia de sesiones. No requiere bearer y no reenvía el `memberSecret`.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './common.yaml#/components/schemas/RefreshTokenRequest'
+            example:
+              refreshToken: rt_9f8e7d6c5b4a3210
+      responses:
+        '200':
+          description: Par de tokens nuevo.
+          content:
+            application/json:
+              schema:
+                $ref: './common.yaml#/components/schemas/TokenPair'
+        '400':
+          $ref: './common.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/RefreshInvalid'
+
+  /auth/logout:
+    parameters:
+      - $ref: '#/components/parameters/AppVersion'
+      - $ref: '#/components/parameters/Platform'
+      - $ref: '#/components/parameters/AcceptLanguage'
+    post:
+      tags: [auth]
+      operationId: logout
+      summary: Cerrar la sesión del dispositivo
+      description: |
+        Revoca el refresh token, el `member_secret` y el token de push del dispositivo (AUTH-R8).
+        No requiere bearer, así funciona con el access token vencido. Idempotente: responde `204`
+        aunque el token ya esté revocado o no exista.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './common.yaml#/components/schemas/RefreshTokenRequest'
+      responses:
+        '204':
+          description: Sesión cerrada (o ya estaba cerrada).
+        '400':
+          $ref: './common.yaml#/components/responses/BadRequest'
+
+  /auth/password/forgot:
+    parameters:
+      - $ref: '#/components/parameters/AppVersion'
+      - $ref: '#/components/parameters/Platform'
+      - $ref: '#/components/parameters/AcceptLanguage'
+    post:
+      tags: [auth]
+      operationId: forgotPassword
+      summary: Pedir el código de recuperación
+      description: |
+        Responde `202` siempre, exista o no el email (AUTH-R9). Si la cuenta existe y tiene
+        contraseña, se envía un código de 6 dígitos (15 min, 5 intentos). Si solo usa Google o
+        Apple, se envía un email que lo explica (AUTH-R9b). El envío es asincrónico.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ForgotPasswordRequest'
+            example:
+              email: ana@example.com
+      responses:
+        '202':
+          description: Pedido aceptado.
+        '400':
+          $ref: './common.yaml#/components/responses/BadRequest'
+        '429':
+          $ref: './common.yaml#/components/responses/TooManyRequests'
+
+  /auth/password/reset/verify:
+    parameters:
+      - $ref: '#/components/parameters/AppVersion'
+      - $ref: '#/components/parameters/Platform'
+      - $ref: '#/components/parameters/AcceptLanguage'
+    post:
+      tags: [auth]
+      operationId: verifyPasswordResetCode
+      summary: Validar el código de recuperación
+      description: |
+        Con el código correcto devuelve un `resetToken` de un solo uso, válido por 10 minutos.
+        Un email inexistente responde igual que un código incorrecto.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyResetCodeRequest'
+            example:
+              email: ana@example.com
+              code: '482913'
+      responses:
+        '200':
+          description: Código válido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResetTokenResponse'
+              example:
+                resetToken: eyJhbGciOiJSUzI1NiJ9.eyJwdXJwb3NlIjoiUkVTRVQifQ.firma
+                expiresIn: 600
+        '400':
+          $ref: './common.yaml#/components/responses/BadRequest'
+        '422':
+          $ref: '#/components/responses/CodeRejected'
+        '429':
+          $ref: './common.yaml#/components/responses/TooManyRequests'
+
+  /auth/password/reset:
+    parameters:
+      - $ref: '#/components/parameters/AppVersion'
+      - $ref: '#/components/parameters/Platform'
+      - $ref: '#/components/parameters/AcceptLanguage'
+    post:
+      tags: [auth]
+      operationId: resetPassword
+      summary: Definir la contraseña nueva
+      description: Revoca todas las sesiones del socio; debe volver a iniciar sesión (AUTH-R10).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetPasswordRequest'
+      responses:
+        '204':
+          description: Contraseña cambiada.
+        '400':
+          $ref: './common.yaml#/components/responses/BadRequest'
+        '422':
+          description: El `resetToken` venció o ya se usó (`AUTH_RESET_TOKEN_INVALID`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: './common.yaml#/components/schemas/Problem'
+              example:
+                type: about:blank
+                title: El enlace de recuperación venció. Pedí un código nuevo.
+                status: 422
+                code: AUTH_RESET_TOKEN_INVALID
+
+  /me:
+    parameters:
+      - $ref: '#/components/parameters/AppVersion'
+      - $ref: '#/components/parameters/Platform'
+      - $ref: '#/components/parameters/AcceptLanguage'
+    get:
+      tags: [account]
+      operationId: getMe
+      summary: Cuenta del socio logueado
+      responses:
+        '200':
+          description: Datos de la cuenta.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+              example:
+                id: 0193a6d2-7c4e-7b1a-9f00-3c2d1e0f4a5b
+                memberNumber: 10234
+                email: ana@example.com
+                emailVerified: true
+                firstName: Ana
+                memberSince: '2026-11-11T17:00:00Z'
+                hasPassword: true
+                linkedProviders: [GOOGLE]
+        '401':
+          $ref: './common.yaml#/components/responses/Unauthorized'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token de `AuthSession.tokens` o `TokenPair`. Vence a los 15 minutos.
+
+  parameters:
+    AppVersion:
+      name: X-App-Version
+      in: header
+      required: true
+      description: Versión de la app (semver).
+      schema:
+        type: string
+        pattern: '^[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.-]+)?$'
+        maxLength: 32
+      example: 0.1.0
+    Platform:
+      name: X-Platform
+      in: header
+      required: true
+      schema:
+        $ref: '#/components/schemas/Platform'
+      example: android
+    AcceptLanguage:
+      name: Accept-Language
+      in: header
+      required: false
+      schema:
+        type: string
+        default: es-AR
+        maxLength: 64
+
+  schemas:
+    Platform:
+      type: string
+      enum: [android, ios]
+
+    AppVersionString:
+      type: string
+      pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
+      maxLength: 32
+
+    TermsVersion:
+      type: string
+      description: Versión de los términos y la política de privacidad (la vigente sale de `app-config`).
+      minLength: 1
+      maxLength: 32
+      examples: ['2026-11']
+
+    Device:
+      type: object
+      description: |
+        Dispositivo desde el que se inicia sesión (AUTH-R25). `installationId` es un UUID aleatorio
+        que la app genera al instalarse; **no es una credencial** ni deriva de identificadores de
+        hardware o de publicidad.
+      required: [installationId, platform]
+      additionalProperties: false
+      properties:
+        installationId:
+          $ref: './common.yaml#/components/schemas/Uuid'
+        platform:
+          $ref: '#/components/schemas/Platform'
+        model:
+          type: string
+          maxLength: 100
+          examples: [Pixel 8]
+
+    AppConfig:
+      type: object
+      required: [minSupportedVersion, latestVersion, storeUrl, terms, features]
+      properties:
+        minSupportedVersion:
+          $ref: '#/components/schemas/AppVersionString'
+        latestVersion:
+          $ref: '#/components/schemas/AppVersionString'
+        storeUrl:
+          type: string
+          format: uri
+          maxLength: 2048
+        terms:
+          type: object
+          required: [version, termsUrl, privacyUrl]
+          properties:
+            version:
+              $ref: '#/components/schemas/TermsVersion'
+            termsUrl:
+              type: string
+              format: uri
+              maxLength: 2048
+            privacyUrl:
+              type: string
+              format: uri
+              maxLength: 2048
+        features:
+          type: object
+          description: Feature flags. Los clientes ignoran las claves que no conocen.
+          required: [googleSignIn, appleSignIn]
+          properties:
+            googleSignIn:
+              type: boolean
+            appleSignIn:
+              type: boolean
+          additionalProperties:
+            type: boolean
+
+    RegisterRequest:
+      type: object
+      required: [email, password, firstName, acceptedTermsVersion, device]
+      additionalProperties: false
+      properties:
+        email:
+          $ref: './common.yaml#/components/schemas/Email'
+        password:
+          $ref: './common.yaml#/components/schemas/NewPassword'
+        firstName:
+          $ref: './common.yaml#/components/schemas/PersonName'
+        acceptedTermsVersion:
+          $ref: '#/components/schemas/TermsVersion'
+        device:
+          $ref: '#/components/schemas/Device'
+
+    LoginRequest:
+      type: object
+      required: [email, password, device]
+      additionalProperties: false
+      properties:
+        email:
+          $ref: './common.yaml#/components/schemas/Email'
+        password:
+          $ref: './common.yaml#/components/schemas/Password'
+        device:
+          $ref: '#/components/schemas/Device'
+
+    GoogleLoginRequest:
+      type: object
+      required: [idToken, nonce, acceptedTermsVersion, device]
+      additionalProperties: false
+      properties:
+        idToken:
+          type: string
+          description: ID token de Google obtenido con Credential Manager o Google Sign-In for iOS.
+          minLength: 1
+          maxLength: 4096
+        nonce:
+          type: string
+          description: Nonce que la app generó y le pasó a Google; el backend verifica que coincida.
+          minLength: 16
+          maxLength: 128
+        acceptedTermsVersion:
+          $ref: '#/components/schemas/TermsVersion'
+        device:
+          $ref: '#/components/schemas/Device'
+
+    AppleLoginRequest:
+      type: object
+      required: [idToken, nonce, acceptedTermsVersion, device]
+      additionalProperties: false
+      properties:
+        idToken:
+          type: string
+          minLength: 1
+          maxLength: 4096
+        nonce:
+          type: string
+          minLength: 16
+          maxLength: 128
+        firstName:
+          $ref: './common.yaml#/components/schemas/PersonName'
+        lastName:
+          $ref: './common.yaml#/components/schemas/PersonName'
+        acceptedTermsVersion:
+          $ref: '#/components/schemas/TermsVersion'
+        device:
+          $ref: '#/components/schemas/Device'
+
+    VerifyEmailRequest:
+      type: object
+      required: [code]
+      additionalProperties: false
+      properties:
+        code:
+          $ref: './common.yaml#/components/schemas/VerificationCode'
+
+    ForgotPasswordRequest:
+      type: object
+      required: [email]
+      additionalProperties: false
+      properties:
+        email:
+          $ref: './common.yaml#/components/schemas/Email'
+
+    VerifyResetCodeRequest:
+      type: object
+      required: [email, code]
+      additionalProperties: false
+      properties:
+        email:
+          $ref: './common.yaml#/components/schemas/Email'
+        code:
+          $ref: './common.yaml#/components/schemas/VerificationCode'
+
+    ResetTokenResponse:
+      type: object
+      required: [resetToken, expiresIn]
+      properties:
+        resetToken:
+          type: string
+          maxLength: 2048
+        expiresIn:
+          type: integer
+          minimum: 1
+          examples: [600]
+
+    ResetPasswordRequest:
+      type: object
+      required: [resetToken, newPassword]
+      additionalProperties: false
+      properties:
+        resetToken:
+          type: string
+          minLength: 1
+          maxLength: 2048
+        newPassword:
+          $ref: './common.yaml#/components/schemas/NewPassword'
+
+    MemberSummary:
+      type: object
+      required: [id, memberNumber, firstName, emailVerified]
+      properties:
+        id:
+          $ref: './common.yaml#/components/schemas/Uuid'
+        memberNumber:
+          type: integer
+          format: int64
+          minimum: 10000
+          description: Número de socio visible ("Socio #10234"); también es el código corto de respaldo.
+        firstName:
+          $ref: './common.yaml#/components/schemas/PersonName'
+        emailVerified:
+          type: boolean
+
+    AuthSession:
+      type: object
+      required: [tokens, memberSecret, isNewAccount, user]
+      properties:
+        tokens:
+          $ref: './common.yaml#/components/schemas/TokenPair'
+        memberSecret:
+          type: string
+          description: |
+            Secreto del dispositivo (32 bytes en Base32) para generar el QR de socio sin conexión
+            (architecture.md §4). Se guarda en Keystore / Keychain y no se vuelve a enviar.
+          pattern: '^[A-Z2-7]+=*$'
+          minLength: 52
+          maxLength: 64
+        isNewAccount:
+          type: boolean
+          description: '`true` si este request creó la cuenta (registro o primer login social).'
+        user:
+          $ref: '#/components/schemas/MemberSummary'
+
+    Me:
+      type: object
+      required: [id, memberNumber, email, emailVerified, firstName, memberSince, hasPassword, linkedProviders]
+      properties:
+        id:
+          $ref: './common.yaml#/components/schemas/Uuid'
+        memberNumber:
+          type: integer
+          format: int64
+          minimum: 10000
+        email:
+          $ref: './common.yaml#/components/schemas/Email'
+        emailVerified:
+          type: boolean
+        firstName:
+          $ref: './common.yaml#/components/schemas/PersonName'
+        lastName:
+          $ref: './common.yaml#/components/schemas/PersonName'
+        memberSince:
+          type: string
+          format: date-time
+          description: Fecha de alta en UTC ("Socio desde…", AUTH-R14).
+        hasPassword:
+          type: boolean
+          description: '`false` si la cuenta solo usa Google o Apple.'
+        linkedProviders:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            enum: [GOOGLE, APPLE]
+
+  responses:
+    InvalidCredentials:
+      description: Email o contraseña incorrectos (mismo error si el email no existe o es de staff).
+      content:
+        application/problem+json:
+          schema:
+            $ref: './common.yaml#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Email o contraseña incorrectos
+            status: 401
+            code: AUTH_INVALID_CREDENTIALS
+
+    OAuthTokenInvalid:
+      description: El token de Google o Apple es inválido, venció o no coincide el `nonce` (`AUTH_OAUTH_TOKEN_INVALID`).
+      content:
+        application/problem+json:
+          schema:
+            $ref: './common.yaml#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: No pudimos validar tu cuenta de Google
+            status: 401
+            code: AUTH_OAUTH_TOKEN_INVALID
+
+    RefreshInvalid:
+      description: El refresh token no existe, venció, fue revocado o ya se usó (`AUTH_REFRESH_INVALID`). La app cierra la sesión.
+      content:
+        application/problem+json:
+          schema:
+            $ref: './common.yaml#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Tu sesión venció
+            status: 401
+            code: AUTH_REFRESH_INVALID
+
+    TermsOutdated:
+      description: La versión de términos aceptada no es la vigente (`AUTH_TERMS_OUTDATED`). La app vuelve a mostrar los términos.
+      content:
+        application/problem+json:
+          schema:
+            $ref: './common.yaml#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Actualizamos los términos y condiciones
+            status: 422
+            code: AUTH_TERMS_OUTDATED
+
+    EmailAlreadyVerified:
+      description: El email ya estaba verificado (`AUTH_EMAIL_ALREADY_VERIFIED`).
+      content:
+        application/problem+json:
+          schema:
+            $ref: './common.yaml#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Tu email ya está verificado
+            status: 409
+            code: AUTH_EMAIL_ALREADY_VERIFIED
+
+    CodeRejected:
+      description: |
+        `AUTH_CODE_INVALID` (no coincide), `AUTH_CODE_EXPIRED` (venció) o
+        `AUTH_CODE_ATTEMPTS_EXCEEDED` (5 intentos fallidos; hay que pedir otro).
+      content:
+        application/problem+json:
+          schema:
+            $ref: './common.yaml#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: El código no es correcto
+            status: 422
+            code: AUTH_CODE_INVALID

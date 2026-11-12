@@ -21,7 +21,7 @@ Principios que aplican a todas las features. Si un spec de feature contradice es
 ## 2. Principios
 
 ### P1. Contract-first
-El contrato OpenAPI se escribe y revisa antes que el código. El cliente Ktor y los tipos TypeScript del BFF se generan a partir del contrato o se validan contra él en CI.
+El contrato OpenAPI se escribe y revisa antes que el código. El cliente Ktor, los tipos TypeScript del BFF (desde `openapi-admin.yaml`) y los del admin web (desde `openapi-bff.yaml`) se generan a partir del contrato o se validan contra él en CI.
 
 ### P2. El valor se registra en ledgers inmutables
 Puntos y créditos **nunca** se guardan como un número que se pisa. Cada movimiento es una fila append-only en un ledger. El saldo es la suma del ledger, cacheada en una tabla de balance que se actualiza en la misma transacción. Las correcciones se hacen con movimientos compensatorios, nunca con `UPDATE` ni `DELETE`.

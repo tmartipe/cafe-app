@@ -13,6 +13,7 @@ create table app_user (
   role                  text not null check (role in ('CUSTOMER','STAFF','MANAGER','ADMIN')),
   status                text not null default 'ACTIVE' check (status in ('ACTIVE','DISABLED','DELETED')),
   must_change_password  boolean not null default false, -- AUTH-R20/R22
+  terms_version         text,                          -- AUTH-R1: versión aceptada (solo CUSTOMER)
   terms_accepted_at     timestamptz,                   -- AUTH-R1 (solo CUSTOMER)
   created_at            timestamptz not null default now(),
   deleted_at            timestamptz
@@ -30,13 +31,18 @@ create table device_session (           -- una por dispositivo mobile o por logi
   user_id             uuid not null references app_user,
   client              text not null check (client in ('MOBILE','ADMIN')),
   platform            text,                       -- android | ios (solo MOBILE)
+  installation_id     uuid,                       -- AUTH-R25 (solo MOBILE)
+  device_model        text,                       -- opcional, informativo
   refresh_hash        text not null,              -- SHA-256 del refresh token
   token_family        uuid not null,
   member_secret_enc   bytea,                      -- cifrado (solo MOBILE + CUSTOMER)
   created_at          timestamptz not null,
   last_used_at        timestamptz not null,
+  expires_at          timestamptz not null,       -- vencimiento absoluto (30 días mobile, 7 días staff)
   revoked_at          timestamptz
 );
+-- AUTH-R25: una sesión activa por usuario e instalación
+create unique index on device_session (user_id, installation_id) where revoked_at is null and installation_id is not null;
 
 create table verification_code (        -- verificación de email y recuperación (AUTH-R2, R9)
   id           uuid primary key,
@@ -50,7 +56,7 @@ create table verification_code (        -- verificación de email y recuperació
 );
 create unique index on verification_code (user_id, purpose) where consumed_at is null;  -- un código vigente por propósito
 
--- módulo profile
+-- módulo profile (socios y staff: el staff también tiene first_name, AUTH-R20)
 create table profile (
   user_id           uuid primary key references app_user,
   first_name        text not null,
@@ -72,15 +78,16 @@ Los códigos de 6 dígitos se generan con `SecureRandom`. Pedir uno nuevo marca 
 
 | Método | Ruta | Descripción | Req. |
 |---|---|---|---|
-| POST | `/auth/register` | `{ email, password, firstName, acceptTerms }` → tokens + usuario | R1, R2 |
+| GET | `/app-config` | Público. Versiones por plataforma, términos vigentes, feature flags | R1, arquitectura §5 |
+| POST | `/auth/register` | `{ email, password, firstName, acceptedTermsVersion, device }` → `AuthSession` | R1, R2, R25 |
 | POST | `/auth/verify-email` | `{ code }` (autenticado) | R2 |
 | POST | `/auth/verify-email/resend` | Reenvía el código (autenticado, 1/min) | R2 |
-| POST | `/auth/login` | Login con email | R5, R7 |
-| POST | `/auth/oauth/google` | `{ idToken, nonce }` | R3 |
-| POST | `/auth/oauth/apple` | `{ idToken, nonce, firstName? }` (fase 2) | R3, R4 |
-| POST | `/auth/refresh` | Rotación de tokens | R6 |
-| POST | `/auth/logout` | Cierra la sesión del dispositivo | R8 |
-| POST | `/auth/password/forgot` | `{ email }` → siempre `202` | R9 |
+| POST | `/auth/login` | `{ email, password, device }` → `AuthSession` | R5, R7, R25 |
+| POST | `/auth/oauth/google` | `{ idToken, nonce, acceptedTermsVersion, device }` → `AuthSession` | R3, R25 |
+| POST | `/auth/oauth/apple` | `{ idToken, nonce, firstName?, lastName?, acceptedTermsVersion, device }` → `AuthSession` (fase 2; `404` mientras `appleSignIn` esté apagado) | R3, R4, R25 |
+| POST | `/auth/refresh` | `{ refreshToken }` → `TokenPair` (sin bearer) | R6 |
+| POST | `/auth/logout` | `{ refreshToken }` → `204`, idempotente (sin bearer) | R8 |
+| POST | `/auth/password/forgot` | `{ email }` → siempre `202` | R9, R9b |
 | POST | `/auth/password/reset/verify` | `{ email, code }` → `{ resetToken }` (10 min) | R9 |
 | POST | `/auth/password/reset` | `{ resetToken, newPassword }` | R9, R10 |
 | GET | `/me` | Cuenta + perfil | R11, R14 |
@@ -88,36 +95,60 @@ Los códigos de 6 dígitos se generan con `SecureRandom`. Pedir uno nuevo marca 
 | PUT | `/me/avatar` | `multipart/form-data` | R13 |
 | DELETE | `/me` | Elimina la cuenta | R15–R17 |
 
-**Respuesta de login, registro y OAuth:**
+**Objeto `device`** (AUTH-R25), en registro, login y OAuth:
+```json
+{ "installationId": "0193a1b2-…", "platform": "android", "model": "Pixel 8" }
+```
+
+**`AuthSession`** (registro, login y OAuth):
 ```json
 {
-  "accessToken": "eyJ…",
-  "refreshToken": "rt_…",
-  "expiresIn": 900,
+  "tokens": { "accessToken": "eyJ…", "refreshToken": "rt_…", "tokenType": "Bearer", "expiresIn": 900 },
   "memberSecret": "base32…",
+  "isNewAccount": true,
   "user": { "id": "0193…", "memberNumber": 10234, "firstName": "Ana", "emailVerified": false }
+}
+```
+`isNewAccount` es `true` cuando el request creó la cuenta (registro o primer login social).
+
+**`TokenPair`** (refresh): solo el objeto `tokens`. El `member_secret` del dispositivo no cambia ni se reenvía.
+
+**`GET /app-config`** (según `X-Platform`):
+```json
+{
+  "minSupportedVersion": "0.1.0",
+  "latestVersion": "0.3.0",
+  "storeUrl": "https://play.google.com/store/apps/details?id=mana.mobile.app",
+  "terms": { "version": "2026-11", "termsUrl": "https://…/terminos", "privacyUrl": "https://…/privacidad" },
+  "features": { "googleSignIn": true, "appleSignIn": false }
 }
 ```
 
 El registro devuelve la sesión iniciada para que el socio entre directo, sin un login extra (NF1).
 
-**Errores:** `AUTH_INVALID_CREDENTIALS`, `AUTH_EMAIL_TAKEN`, `AUTH_EMAIL_NOT_VERIFIED`, `AUTH_ACCOUNT_DISABLED`, `AUTH_CODE_INVALID`, `AUTH_CODE_EXPIRED`, `AUTH_CODE_ATTEMPTS_EXCEEDED`, `AUTH_OAUTH_TOKEN_INVALID`, `RATE_LIMITED`, `PROFILE_BIRTHDATE_LOCKED`, `ACCOUNT_HAS_CREDIT_BALANCE`.
+**Errores:** `VALIDATION_FAILED`, `AUTH_UNAUTHENTICATED`, `AUTH_INVALID_CREDENTIALS`, `AUTH_EMAIL_TAKEN`, `AUTH_EMAIL_ALREADY_VERIFIED`, `AUTH_TERMS_OUTDATED`, `AUTH_REFRESH_INVALID`, `AUTH_RESET_TOKEN_INVALID`, `NOT_FOUND`, `AUTH_EMAIL_NOT_VERIFIED`, `AUTH_ACCOUNT_DISABLED`, `AUTH_CODE_INVALID`, `AUTH_CODE_EXPIRED`, `AUTH_CODE_ATTEMPTS_EXCEEDED`, `AUTH_OAUTH_TOKEN_INVALID`, `RATE_LIMITED`, `PROFILE_BIRTHDATE_LOCKED`, `ACCOUNT_HAS_CREDIT_BALANCE`.
 
 ## API admin (`/api/admin/v1`)
 
 | Método | Ruta | Rol mínimo | Req. |
 |---|---|---|---|
-| POST | `/auth/login` | — (rechaza `CUSTOMER`) | R21 |
-| POST | `/auth/refresh` | — | R23 |
-| POST | `/auth/logout` | STAFF | R24 |
-| POST | `/auth/password/change` | STAFF | R22 |
+| POST | `/auth/login` | — (rechaza `CUSTOMER`) · `{ email, password }` → `StaffSession` | R21 |
+| POST | `/auth/refresh` | — · `{ refreshToken }` → `TokenPair` | R23 |
+| POST | `/auth/logout` | — · `{ refreshToken }` → `204` | R24 |
+| POST | `/auth/password/change` | STAFF · `{ currentPassword, newPassword }` → `TokenPair` | R10, R22 |
 | GET | `/me` | STAFF | R21, R22 |
 | GET | `/members?q=` | STAFF | R18 |
 | GET | `/members/{id}` | STAFF | R18 |
 | PATCH | `/members/{id}/birth-date` | MANAGER | R12 |
 | POST | `/members/{id}/disable` · `/enable` | MANAGER | R19 |
 
-**Errores adicionales del admin:** `AUTH_PASSWORD_CHANGE_REQUIRED` (R22).
+**`StaffSession`:** `{ tokens, user: { id, email, firstName, role, mustChangePassword } }`.
+
+**Errores adicionales del admin:** `AUTH_PASSWORD_CHANGE_REQUIRED` (R22), `AUTH_CURRENT_PASSWORD_INVALID` (`422`, no `401`, para que el BFF no lo tome como sesión vencida) y `AUTH_PASSWORD_REUSED` (la nueva igual a la actual). El BFF suma `BFF_CSRF_INVALID` (`403`).
+
+**Contratos:** la forma exacta de cada endpoint está en `api/openapi-mobile.yaml`, `api/openapi-admin.yaml` y `api/openapi-bff.yaml`. Si este diseño y el contrato difieren, se corrige primero el spec y después el contrato.
+
+**Acceso solo desde el BFF (R26, R27):** todas las rutas `/api/admin/**` exigen `X-BFF-Key` (comparación en tiempo constante contra `BFF_API_KEY`); el filtro corre antes de la autenticación JWT. Solo con la clave válida el backend toma la IP de `X-Forwarded-For` (primer valor) para rate limiting y auditoría. En producción, `/api/admin/**` no se publica en el balanceador público.
 
 Los tokens de staff no llevan `member_secret`. El JWT incluye el claim `role`, y Spring Security mapea la jerarquía `ADMIN > MANAGER > STAFF` con `RoleHierarchy`. La cadena de filtros de `/api/mobile/**` solo acepta `CUSTOMER`, y la de `/api/admin/**` solo roles de staff (constitution P8).
 
@@ -132,8 +163,9 @@ Los tokens de staff no llevan `member_secret`. El JWT incluye el claim `role`, y
 ### Recuperación de contraseña
 ```
 forgot(email):
-  si existe CUSTOMER activo con password → crear código RESET_PASSWORD, enviar email
-  siempre → 202 (mismo tiempo de respuesta aproximado)
+  si existe CUSTOMER activo con password      → crear código RESET_PASSWORD, enviar email con el código
+  si existe CUSTOMER activo sin password      → enviar email "Tu cuenta usa Google/Apple" (R9b)
+  siempre → 202 (el envío es asincrónico, así el tiempo de respuesta no delata nada)
 
 verify(email, code):
   código vigente, intentos < 5, hash coincide → consumir código, devolver resetToken (JWT firmado, 10 min, propósito RESET, jti de un solo uso)
@@ -142,12 +174,15 @@ verify(email, code):
 reset(resetToken, newPassword):
   validar token y jti no usado → nuevo hash → revocar todas las device_session del usuario (R10)
 ```
-Una cuenta creada solo con Google no tiene contraseña: `forgot` no envía nada (respuesta igual) y la app sugiere "Continuar con Google".
 
 ### Login social (Google)
 1. La app obtiene el `idToken` con Credential Manager (Android, `GetSignInWithGoogleOption` con el **Web client ID** como `serverClientId`) o con Google Sign-In for iOS, mediante `expect/actual`.
 2. El backend valida firma, `iss`, expiración y `nonce` contra las JWKs de Google, y que `aud` sea uno de los client IDs configurados (`GOOGLE_OAUTH_CLIENT_IDS`: Web + iOS).
-3. Busca `auth_identity(GOOGLE, sub)`. Si no existe, busca por email verificado y vincula (R3). Si tampoco existe, crea la cuenta (`email_verified = true`, nombre del token).
+3. Busca `auth_identity(GOOGLE, sub)`. Si existe, inicia sesión en esa cuenta.
+4. Si no existe, busca una cuenta por email:
+   - **verificada** → vincula el proveedor;
+   - **sin verificar** → vincula, marca `email_verified = true`, pone `password_hash = null` y revoca sus sesiones (R3, protección contra el registro previo malicioso);
+   - **no existe** → crea la cuenta (`email_verified = true`, nombre del token).
 
 ### Refresh con detección de reutilización
 ```
@@ -167,7 +202,19 @@ Para tolerar dos requests concurrentes con el mismo refresh token, se acepta el 
 - La sesión guarda `{ accessToken, refreshToken, accessExpiresAt, user }`. La cookie (`mana_admin_sid`) es httpOnly, `Secure` (salvo en `localhost`) y `SameSite=Lax`.
 - **CSRF:** patrón *double submit*. El BFF entrega el token en `GET /bff/session` y exige el header `X-CSRF-Token` en todo método distinto de `GET`.
 - **Refresh:** si al proxy le falta menos de 60 s para que venza el access token, el BFF lo renueva antes de reenviar la request. Si el refresh falla, destruye la sesión y responde `401`; el admin redirige a login.
-- **Endpoints propios del BFF:** `POST /bff/login`, `POST /bff/logout`, `GET /bff/session`. El resto, `/bff/api/*`, se reenvía a `/api/admin/v1/*` con el JWT del staff.
+- **Hacia el backend**, toda request lleva `X-BFF-Key` y `X-Forwarded-For` con la IP del navegador (R26, R27).
+- **Vencimiento** (R23): la sesión del BFF y el refresh token del staff vencen a las 12 h sin uso o a los 7 días, lo que ocurra primero.
+- **Endpoints propios del BFF** (contrato `api/openapi-bff.yaml`, que consume el admin web):
+
+  | Método | Ruta | Descripción |
+  |---|---|---|
+  | GET | `/bff/health` | Estado del BFF |
+  | POST | `/bff/login` | `{ email, password }` → `{ user, csrfToken }` + cookie de sesión |
+  | POST | `/bff/logout` | Destruye la sesión → `204` |
+  | GET | `/bff/session` | `{ user, csrfToken }` o `401` |
+  | POST | `/bff/password/change` | Cambia la contraseña y guarda los tokens nuevos en la sesión → `{ user }` |
+
+  El cambio de contraseña es propio del BFF (no pasa por el proxy) porque el backend devuelve tokens nuevos que el BFF tiene que guardar. El resto, `/bff/api/*`, se reenvía a `/api/admin/v1/*` con el JWT del staff, y su forma está en `openapi-admin.yaml`.
 
 ### Eliminación de cuenta (R17)
 En una sola transacción: `status = DELETED`, email reemplazado por `deleted+<id>@invalid`, perfil vaciado, sesiones revocadas, avatar borrado del storage y evento `UserDeleted`. Los demás módulos escuchan ese evento: `notifications` borra dispositivos e inbox, `tournaments` y `events` cancelan inscripciones futuras. Los ledgers conservan el `user_id`, que ya no se puede asociar a una persona.
@@ -180,7 +227,9 @@ En una sola transacción: `status = DELETED`, email reemplazado por `deleted+<id
 | `CODE_PEPPER` | Secreto para el HMAC de los códigos de 6 dígitos |
 | `MEMBER_SECRET_ENCRYPTION_KEY` | Clave AES-256 para cifrar `member_secret` |
 | `GOOGLE_OAUTH_CLIENT_IDS` | Client IDs aceptados como `aud` (Web, iOS), separados por coma |
-| `BOOTSTRAP_ADMIN_EMAIL` / `BOOTSTRAP_ADMIN_PASSWORD` | Primer ADMIN (R20) |
+| `BOOTSTRAP_ADMIN_EMAIL` / `BOOTSTRAP_ADMIN_PASSWORD` / `BOOTSTRAP_ADMIN_NAME` | Primer ADMIN (R20) |
+| `BFF_API_KEY` | Secreto compartido backend ↔ BFF (R26). El BFF lo lee con el mismo nombre. |
+| `TERMS_VERSION`, `TERMS_URL`, `PRIVACY_URL` | Términos vigentes que devuelve `app-config` (R1) |
 | `SPRING_MAIL_*` | SMTP (Mailpit en local) |
 
 ## Mobile

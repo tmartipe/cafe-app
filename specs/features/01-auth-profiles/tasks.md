@@ -19,8 +19,9 @@
 - [ ] Workflow del contrato OpenAPI → P1 · SCRUM-20
 
 ### Contrato OpenAPI de autenticación — SCRUM-10
-- [ ] `openapi-mobile.yaml` con los endpoints de auth → R0–R10 · SCRUM-21
-- [ ] `openapi-admin.yaml` con auth de staff → R21–R24 · SCRUM-22
+- [ ] `common.yaml` (Problem, errores, TokenPair) y `openapi-bff.yaml` → R21–R24 · SCRUM-63
+- [ ] `openapi-mobile.yaml` con los endpoints de auth → R0–R10, R25 · SCRUM-21
+- [ ] `openapi-admin.yaml` con auth de staff → R21–R24, R26, R27 · SCRUM-22
 - [ ] Generar cliente Ktor y tipos TypeScript → P1 · SCRUM-23
 
 ### Base transversal de la API — SCRUM-11
@@ -32,8 +33,8 @@
 ## Fase 1 · Autenticación de socios — epic SCRUM-6
 
 ### Bienvenida y sesión persistente — SCRUM-28
-- [ ] Backend: migraciones de identity y tokens con rotación → R5, R6 · SCRUM-36
-- [ ] Mobile: `SecureStore` expect/actual → R5 · SCRUM-37
+- [ ] Backend: migraciones de identity y tokens con rotación → R5, R6, R25 · SCRUM-36
+- [ ] Mobile: `SecureStore` expect/actual (incluye `installationId`) → R5, R25 · SCRUM-37
 - [ ] Mobile: cliente Ktor con refresh y `SessionRepository` → R6 · SCRUM-38
 - [ ] Mobile: splash, bienvenida y home provisorio → R0 · SCRUM-39
 
@@ -54,7 +55,7 @@
 - [ ] Mobile iOS: Google Sign-In (requiere Mac) → R3 · SCRUM-49
 
 ### Recuperación de contraseña — SCRUM-32
-- [ ] Backend: forgot, verify y reset → R9, R10 · SCRUM-50
+- [ ] Backend: forgot, verify y reset → R9, R9b, R10 · SCRUM-50
 - [ ] Mobile: email → código → nueva contraseña → R9 · SCRUM-51
 
 ### Cerrar sesión — SCRUM-33
@@ -73,8 +74,8 @@
 - [ ] Backend: `ApplicationRunner` de bootstrap → R20 · SCRUM-57
 
 ### Login y logout de staff — SCRUM-55
-- [ ] Backend: auth admin y seguridad por rol → R21, R24, P8 · SCRUM-58
-- [ ] BFF: sesión en servidor, CSRF y proxy con refresh → R21, R23, R24 · SCRUM-59
+- [ ] Backend: auth admin, `X-BFF-Key`, `X-Forwarded-For` y seguridad por rol → R21, R23, R24, R26, R27, P8 · SCRUM-58
+- [ ] BFF: sesión en servidor, CSRF, proxy con refresh y `/bff/password/change` → R21–R24, R26, R27 · SCRUM-59
 - [ ] Admin web: login, layout protegido y logout → R21, R24 · SCRUM-60
 
 ### Cambio de contraseña obligatorio — SCRUM-56

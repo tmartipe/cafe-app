@@ -1,0 +1,289 @@
+openapi: 3.1.0
+info:
+  title: Maná App · Componentes comunes
+  version: 1.0.0
+  description: |
+    Esquemas, respuestas y headers compartidos por `openapi-mobile.yaml`, `openapi-admin.yaml`
+    y `openapi-bff.yaml`. Este archivo no define rutas: se referencia con `$ref` y se une a cada
+    contrato con `redocly bundle` antes de generar código.
+
+    Convenciones: `specs/architecture.md` §5.
+
+components:
+  schemas:
+    # ---------------------------------------------------------------- Errores (RFC 9457)
+    Problem:
+      type: object
+      description: |
+        Error en formato RFC 9457 (Problem Details). `code` es estable y legible por máquina:
+        los clientes deciden qué hacer según `code`, nunca según `title` o `detail`.
+      required: [type, title, status, code]
+      properties:
+        type:
+          type: string
+          format: uri-reference
+          default: about:blank
+          maxLength: 2048
+        title:
+          type: string
+          description: Resumen legible, en el idioma de `Accept-Language`.
+          maxLength: 200
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+          maxLength: 2000
+        instance:
+          type: string
+          format: uri-reference
+          maxLength: 2048
+        code:
+          $ref: '#/components/schemas/ErrorCode'
+        errors:
+          type: array
+          description: Solo en `VALIDATION_FAILED`, un elemento por campo inválido.
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/FieldError'
+      additionalProperties: true
+      examples:
+        - type: about:blank
+          title: Credenciales inválidas
+          status: 401
+          code: AUTH_INVALID_CREDENTIALS
+
+    ErrorCode:
+      type: string
+      description: |
+        Código estable del error. Se agregan códigos nuevos sin romper a los clientes viejos
+        (constitution P6): un cliente que recibe un código desconocido lo trata según `status`.
+      pattern: '^[A-Z][A-Z0-9_]*$'
+      maxLength: 64
+      examples: [VALIDATION_FAILED, AUTH_INVALID_CREDENTIALS, RATE_LIMITED]
+
+    FieldError:
+      type: object
+      required: [field, code, message]
+      properties:
+        field:
+          type: string
+          description: Ruta del campo con notación de punto, por ejemplo `device.installationId`.
+          maxLength: 200
+        code:
+          type: string
+          description: 'Motivo: `REQUIRED`, `INVALID_FORMAT`, `TOO_SHORT`, `TOO_LONG`, `OUT_OF_RANGE`, `INVALID_VALUE`.'
+          pattern: '^[A-Z][A-Z0-9_]*$'
+          maxLength: 64
+        message:
+          type: string
+          maxLength: 500
+
+    # ---------------------------------------------------------------- Tipos base
+    Uuid:
+      type: string
+      format: uuid
+      description: UUIDv7 (constitution §3). Los IDs internos nunca se exponen.
+      examples: ['0193a6d2-7c4e-7b1a-9f00-3c2d1e0f4a5b']
+
+    Email:
+      type: string
+      format: email
+      minLength: 3
+      maxLength: 254
+      description: El backend lo normaliza (trim y minúsculas).
+      examples: [ana@example.com]
+
+    Password:
+      type: string
+      description: Contraseña existente (login, contraseña actual). No se valida la política, solo el largo.
+      minLength: 1
+      maxLength: 128
+      writeOnly: true
+
+    NewPassword:
+      type: string
+      description: Contraseña nueva. Política AUTH-R1 / AUTH-NF2.
+      minLength: 8
+      maxLength: 128
+      writeOnly: true
+
+    PersonName:
+      type: string
+      minLength: 1
+      maxLength: 80
+      examples: [Ana]
+
+    VerificationCode:
+      type: string
+      description: Código de 6 dígitos enviado por email (AUTH-R2, AUTH-R9).
+      pattern: '^[0-9]{6}$'
+      examples: ['482913']
+
+    # ---------------------------------------------------------------- Tokens
+    TokenPair:
+      type: object
+      required: [accessToken, refreshToken, tokenType, expiresIn]
+      properties:
+        accessToken:
+          type: string
+          description: JWT RS256. Vence a los `expiresIn` segundos (15 min).
+          maxLength: 4096
+        refreshToken:
+          type: string
+          description: Token opaco de un solo uso. Cada refresh devuelve uno nuevo (AUTH-R6).
+          maxLength: 512
+        tokenType:
+          type: string
+          const: Bearer
+        expiresIn:
+          type: integer
+          description: Segundos hasta que vence el access token.
+          minimum: 1
+          examples: [900]
+      examples:
+        - accessToken: eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIwMTkzIn0.firma
+          refreshToken: rt_9f8e7d6c5b4a3210
+          tokenType: Bearer
+          expiresIn: 900
+
+    RefreshTokenRequest:
+      type: object
+      required: [refreshToken]
+      additionalProperties: false
+      properties:
+        refreshToken:
+          type: string
+          minLength: 1
+          maxLength: 512
+
+    # ---------------------------------------------------------------- Staff (admin y BFF)
+    StaffRole:
+      type: string
+      enum: [STAFF, MANAGER, ADMIN]
+      description: Jerárquicos, `ADMIN ⊃ MANAGER ⊃ STAFF` (architecture.md §2).
+
+    StaffUser:
+      type: object
+      required: [id, email, firstName, role, mustChangePassword]
+      properties:
+        id:
+          $ref: '#/components/schemas/Uuid'
+        email:
+          $ref: '#/components/schemas/Email'
+        firstName:
+          $ref: '#/components/schemas/PersonName'
+        role:
+          $ref: '#/components/schemas/StaffRole'
+        mustChangePassword:
+          type: boolean
+          description: Si es `true`, el admin solo muestra el cambio de contraseña (AUTH-R22).
+      examples:
+        - id: 0193a6d2-7c4e-7b1a-9f00-3c2d1e0f4a5b
+          email: admin@mana.local
+          firstName: Administrador
+          role: ADMIN
+          mustChangePassword: true
+
+  headers:
+    RetryAfter:
+      description: Segundos que hay que esperar antes de reintentar.
+      schema:
+        type: integer
+        minimum: 1
+      example: 60
+
+  responses:
+    BadRequest:
+      description: Request inválido (`VALIDATION_FAILED`), con el detalle por campo en `errors`.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Hay datos inválidos
+            status: 400
+            code: VALIDATION_FAILED
+            errors:
+              - field: email
+                code: INVALID_FORMAT
+                message: El email no es válido.
+
+    Unauthorized:
+      description: |
+        No autenticado: falta el token, venció o es inválido (`AUTH_UNAUTHENTICATED`),
+        o las credenciales no coinciden (`AUTH_INVALID_CREDENTIALS`).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Necesitás iniciar sesión
+            status: 401
+            code: AUTH_UNAUTHENTICATED
+
+    Forbidden:
+      description: Autenticado pero sin permiso, cuenta desactivada o acción pendiente.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Tu cuenta está desactivada
+            status: 403
+            code: AUTH_ACCOUNT_DISABLED
+
+    NotFound:
+      description: El recurso no existe o no es visible para el usuario.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: No encontrado
+            status: 404
+            code: NOT_FOUND
+
+    Conflict:
+      description: Conflicto con el estado actual (por ejemplo, un duplicado).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Ese email ya está registrado
+            status: 409
+            code: AUTH_EMAIL_TAKEN
+
+    UnprocessableEntity:
+      description: El request es válido pero viola una regla de negocio.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: El código venció
+            status: 422
+            code: AUTH_CODE_EXPIRED
+
+    TooManyRequests:
+      description: Demasiados intentos (`RATE_LIMITED`).
+      headers:
+        Retry-After:
+          $ref: '#/components/headers/RetryAfter'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: about:blank
+            title: Demasiados intentos. Probá de nuevo en un minuto.
+            status: 429
+            code: RATE_LIMITED

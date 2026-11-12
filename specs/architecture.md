@@ -24,7 +24,7 @@ flowchart LR
 
   M -- HTTPS + JWT --> MAPI
   A -- cookie httpOnly --> BFF
-  BFF -- JWT de servicio + usuario --> AAPI
+  BFF -- "red interna: X-BFF-Key + JWT del staff" --> AAPI
   MAPI --> MOD
   AAPI --> MOD
   JOBS --> MOD
@@ -55,7 +55,9 @@ Los roles de staff son jerárquicos: `ADMIN ⊃ MANAGER ⊃ STAFF`. Un usuario s
   - En el dispositivo, los tokens se guardan en Keystore (Android) o Keychain (iOS).
 - **Métodos de login**: email + contraseña, Google y Sign in with Apple. Apple es obligatorio en iOS si se ofrece login social, así que debe estar listo **antes de publicar en el App Store**. Se implementa cuando esté la cuenta de Apple Developer; hasta entonces la app iOS ofrece email y Google.
 - **Códigos por email**: la verificación de email y la recuperación de contraseña usan un **código de 6 dígitos** que el socio tipea en la app, no un enlace. Así no se necesita dominio propio ni App Links / Universal Links, y el flujo se prueba en local con Mailpit.
-- **Staff**: login en el admin vía BFF. El BFF llama a `POST /api/admin/v1/auth/login`, guarda el access y el refresh token del staff **en una sesión del lado del servidor** y le entrega al navegador solo una cookie httpOnly con el ID de sesión (más un token CSRF). El navegador nunca ve los JWT.
+- **Staff**: login en el admin vía BFF. El BFF llama a `POST /api/admin/v1/auth/login`, guarda el access y el refresh token del staff **en una sesión del lado del servidor** y le entrega al navegador solo una cookie httpOnly con el ID de sesión (más un token CSRF). El navegador nunca ve los JWT. La sesión del staff vence a las 12 h sin uso o a los 7 días.
+- **API admin solo desde el BFF**: `/api/admin/v1` no se expone a internet y además exige el header `X-BFF-Key` (secreto compartido). El BFF reenvía la IP del navegador en `X-Forwarded-For`, y el backend solo confía en ese header cuando la clave es válida.
+- **Dispositivos mobile**: cada instalación de la app se identifica con un `installationId` (UUID aleatorio, no es una credencial). Hay una sola sesión activa por usuario e instalación.
 - **Primer ADMIN**: al arrancar, si no existe ninguna cuenta `ADMIN`, el backend crea una con `BOOTSTRAP_ADMIN_EMAIL` y `BOOTSTRAP_ADMIN_PASSWORD`. Esa cuenta debe cambiar la contraseña en el primer login.
 
 ## 4. Código de socio (QR)
@@ -74,15 +76,19 @@ Ver detalle en [`features/02-loyalty-points/design.md`](features/02-loyalty-poin
 
 | Tema | Convención |
 |---|---|
-| Base | `/api/mobile/v1`, `/api/admin/v1` |
+| Base | `/api/mobile/v1`, `/api/admin/v1` (backend) · `/bff` (BFF, lo consume el admin web) |
+| Contratos | `api/openapi-mobile.yaml`, `api/openapi-admin.yaml`, `api/openapi-bff.yaml`. Esquemas compartidos (`Problem`, paginación, `Money`) en `api/common.yaml`, referenciados con `$ref` y unidos con Redocly para generar código. |
 | Formato | JSON, campos en `camelCase`, fechas en ISO-8601 UTC (`2026-11-11T17:00:00Z`) |
 | IDs | UUIDv7 como string |
 | Dinero | `{ "amountMinor": 150000, "currency": "ARS" }` |
 | Paginación | Por cursor: `?cursor=…&limit=20` → `{ "items": [], "nextCursor": "…" }` |
-| Errores | RFC 9457: `{ "type", "title", "status", "detail", "code", "errors"? }` |
+| Errores | RFC 9457: `{ "type", "title", "status", "detail", "code", "errors"? }`. `errors[]` = `{ "field", "code", "message" }` |
+| Códigos HTTP | `400` validación (`VALIDATION_FAILED`) · `401` no autenticado o credenciales inválidas · `403` sin permiso, cuenta desactivada o acción pendiente · `404` no existe · `409` conflicto (duplicado) · `422` regla de negocio (código vencido, saldo insuficiente) · `429` rate limit con `Retry-After` |
+| Campos | Email ≤ 254 caracteres, normalizado a minúsculas. Contraseña de 8 a 128 caracteres. Strings libres con `maxLength` siempre declarado. |
+| Versionado de contratos | Cada YAML tiene su versión semántica en `info.version`: MAJOR solo con una ruta nueva (`/v2`), MINOR para cambios aditivos, PATCH para documentación. Todo cambio de contrato sube la versión y se registra en `api/CHANGELOG.md`. El CI rechaza cambios incompatibles dentro de una misma ruta. Detalle en `api/README.md`. |
 | Idempotencia | Header `Idempotency-Key` (UUID) obligatorio en operaciones con valor. Se guarda 24 horas. |
-| Headers de cliente | `X-App-Version`, `X-Platform` (`android`/`ios`), `Accept-Language` |
-| Versión mínima | `GET /api/mobile/v1/app-config` devuelve `minSupportedVersion`, `latestVersion` y feature flags. Si la app está por debajo del mínimo, muestra una pantalla de actualización obligatoria. |
+| Headers de cliente | Mobile: `X-App-Version` y `X-Platform` (`android`/`ios`) obligatorios, `Accept-Language` opcional. Admin: `X-BFF-Key` y `X-Forwarded-For`, los pone el BFF. |
+| Versión mínima | `GET /api/mobile/v1/app-config` devuelve, para la plataforma de `X-Platform`, `minSupportedVersion`, `latestVersion`, la URL de la tienda, los términos vigentes (versión y URLs) y feature flags. Si la app está por debajo del mínimo, muestra una pantalla de actualización obligatoria. |
 | Rate limiting | Login: 5 intentos/min por IP+email. Endpoints de staff de valor: 60/min por actor. |
 
 ### Endpoint de agregación del home
@@ -113,7 +119,7 @@ cafe-app/
 │   └── iosApp/         # Proyecto Xcode generado con XcodeGen (project.yml)
 ├── admin-bff/          # Node.js
 ├── admin-web/          # React
-├── api/                # openapi-mobile.yaml, openapi-admin.yaml
+├── api/                # openapi-mobile.yaml, openapi-admin.yaml, openapi-bff.yaml, common.yaml
 ├── infra/              # scripts de init de los servicios locales
 ├── scripts/            # utilidades del repo
 ├── docker-compose.yml  # entorno local
