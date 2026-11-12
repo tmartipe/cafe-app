@@ -1,0 +1,302 @@
+# CI del monorepo (SCRUM-9).
+#
+# Un solo workflow con detección de cambios: cada job corre solo si cambió su carpeta, y el job
+# final "resultado" resume todo. En la protección de `main` hay que exigir únicamente el check
+# "CI / resultado"; así un PR que no toca mobile no queda esperando un job que nunca corre.
+
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ------------------------------------------------------------------ detección de cambios
+  changes:
+    name: Detectar cambios
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      mobile: ${{ steps.filter.outputs.mobile }}
+      node: ${{ steps.filter.outputs.node }}
+      contracts: ${{ steps.filter.outputs.contracts }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - id: filter
+        name: Calcular qué áreas cambiaron
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          base=""
+          if [ "$EVENT" = "pull_request" ]; then base="$PR_BASE";
+          elif [ "$EVENT" = "push" ]; then base="$PUSH_BEFORE"; fi
+
+          all=false
+          if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ] \
+             || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            all=true   # primer push, workflow_dispatch o base desconocida: correr todo
+            changed=""
+          else
+            changed=$(git diff --name-only "$base" "$GITHUB_SHA")
+          fi
+          echo "Archivos cambiados:"; echo "${changed:-<todos>}"
+
+          # Un cambio en el propio workflow corre todo.
+          if echo "$changed" | grep -qE '^\.github/workflows/'; then all=true; fi
+
+          match() { [ "$all" = true ] || echo "$changed" | grep -qE "$1"; }
+          out() { if match "$2"; then echo "$1=true" >> "$GITHUB_OUTPUT"; else echo "$1=false" >> "$GITHUB_OUTPUT"; fi; }
+
+          out backend   '^(backend/|api/)'
+          out mobile    '^(mobile/|api/)'
+          out node      '^(admin-bff/|admin-web/|api/|\.prettierrc\.json$)'
+          out contracts '^(api/|redocly\.yaml$|scripts/check-openapi\.py$|scripts/check-contract-versions\.py$)'
+          cat "$GITHUB_OUTPUT"
+
+  # ------------------------------------------------------------------ backend (SCRUM-17)
+  backend:
+    name: Backend
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic   # caché open source (MIT); valida el wrapper en cada corrida
+
+      - name: Build y tests (incluye Testcontainers y ApplicationModules.verify)
+        run: ./gradlew build --no-daemon
+
+      - name: Reportes de tests
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: backend-test-reports
+          path: backend/build/reports/tests/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # ------------------------------------------------------------------ mobile (SCRUM-18)
+  mobile-android:
+    name: Mobile · Android y shared
+    needs: changes
+    if: needs.changes.outputs.mobile == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+
+      - name: Build devDebug y tests de shared
+        # En Linux los targets de iOS se desactivan solos; sus tests corren en el job de macOS.
+        run: ./gradlew :androidApp:assembleDevDebug :shared:allTests --no-daemon
+
+      - name: APK devDebug
+        uses: actions/upload-artifact@v7
+        with:
+          name: mana-app-dev-debug-apk
+          path: mobile/androidApp/build/outputs/apk/dev/debug/*.apk
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Reportes de tests
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: mobile-shared-test-reports
+          path: mobile/shared/build/reports/tests/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  mobile-ios:
+    name: Mobile · iOS (compilación y tests)
+    needs: changes
+    if: needs.changes.outputs.mobile == 'true'
+    # Los runners macOS consumen minutos x10 en repos privados: solo corre si cambió mobile/ o api/.
+    runs-on: macos-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+
+      - name: Compilar el framework Shared y correr los tests en el simulador
+        run: ./gradlew :shared:linkDebugFrameworkIosSimulatorArm64 :shared:iosSimulatorArm64Test --no-daemon
+
+  # ------------------------------------------------------------------ BFF y admin web (SCRUM-19)
+  node:
+    name: Node · ${{ matrix.project }}
+    needs: changes
+    if: needs.changes.outputs.node == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [admin-bff, admin-web]
+    defaults:
+      run:
+        working-directory: ${{ matrix.project }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Verificar el lockfile
+        run: |
+          if [ ! -f package-lock.json ]; then
+            echo "::error file=${{ matrix.project }}/package.json::Falta package-lock.json. Corré 'npm install' en ${{ matrix.project }}/ y commitealo."
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: ${{ matrix.project }}/.nvmrc
+          cache: npm
+          cache-dependency-path: ${{ matrix.project }}/package-lock.json
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+  # ------------------------------------------------------------------ contratos (SCRUM-20)
+  contracts:
+    name: Contratos OpenAPI
+    needs: changes
+    if: needs.changes.outputs.contracts == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      REDOCLY: npx --yes @redocly/cli@2
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+
+      - name: Refs, operationIds, seguridad y ejemplos
+        run: |
+          pip install --quiet pyyaml jsonschema
+          python scripts/check-openapi.py api
+
+      - name: Lint (redocly.yaml)
+        run: $REDOCLY lint
+
+      - name: Bundle de los contratos del PR
+        run: |
+          mkdir -p build/api/head
+          for api in mobile admin bff; do
+            $REDOCLY bundle "$api" -o "build/api/head/openapi-$api.yaml"
+          done
+
+      - name: Bundle de los contratos de la base
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git worktree add ../base "$BASE_SHA"
+          mkdir -p build/api/base
+          for api in mobile admin bff; do
+            src="../base/api/openapi-$api.yaml"
+            if [ -f "$src" ]; then $REDOCLY bundle "$src" -o "build/api/base/openapi-$api.yaml"; fi
+          done
+          if [ -f ../base/api/common.yaml ]; then cp ../base/api/common.yaml build/api/base/common.yaml; fi
+
+      - name: Versión y changelog de cada contrato modificado
+        if: github.event_name == 'pull_request'
+        run: |
+          cp api/common.yaml build/api/head/common.yaml
+          python scripts/check-contract-versions.py \
+            --base build/api/base --head build/api/head --changelog api/CHANGELOG.md
+
+      - name: Cambios incompatibles dentro de la misma ruta (oasdiff)
+        if: github.event_name == 'pull_request'
+        run: |
+          status=0
+          for api in mobile admin bff; do
+            base="build/api/base/openapi-$api.yaml"
+            [ -f "$base" ] || { echo "openapi-$api.yaml es nuevo: no hay base para comparar."; continue; }
+            echo "::group::openapi-$api.yaml"
+            docker run --rm -v "$PWD/build/api:/specs:ro" tufin/oasdiff \
+              breaking "/specs/base/openapi-$api.yaml" "/specs/head/openapi-$api.yaml" --fail-on ERR || status=1
+            echo "::endgroup::"
+          done
+          if [ "$status" -ne 0 ]; then
+            echo "::error::Hay cambios incompatibles. Dentro de /v1 solo se permiten cambios aditivos; un cambio incompatible va en un contrato /v2 nuevo (api/README.md)."
+          fi
+          exit $status
+
+      # TODO(SCRUM-23): regenerar el cliente Ktor y los tipos TypeScript y fallar si hay diferencias.
+
+  # ------------------------------------------------------------------ resultado (check obligatorio)
+  resultado:
+    name: resultado
+    needs: [changes, backend, mobile-android, mobile-ios, node, contracts]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Resumen
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key)\t\(.value.result)"' | column -t
+          failed=$(echo "$RESULTS" | jq -r '[to_entries[] | select(.value.result == "failure" or .value.result == "cancelled") | .key] | join(", ")')
+          if [ -n "$failed" ]; then
+            echo "::error::Fallaron: $failed"
+            exit 1
+          fi
+          echo "Todo OK (los jobs omitidos no tenían cambios en su carpeta)."

@@ -40,6 +40,23 @@ cd admin-web; npm install; npm run dev
 # 5. App Android: abrir mobile/ en Android Studio y correr androidApp (variante devDebug)
 ```
 
+## CI (GitHub Actions)
+
+Un solo workflow, [`.github/workflows/ci.yml`](.github/workflows/ci.yml), que en cada PR y en cada push a `main` corre solo lo que cambió:
+
+| Job | Corre si cambia | Qué hace |
+|---|---|---|
+| Backend | `backend/`, `api/` | `./gradlew build`: tests con Testcontainers y verificación de módulos |
+| Mobile · Android y shared | `mobile/`, `api/` | APK `devDebug` y tests de `shared` |
+| Mobile · iOS | `mobile/`, `api/` | Compila el framework `Shared` y corre sus tests en el simulador (runner macOS) |
+| Node · admin-bff / admin-web | `admin-bff/`, `admin-web/`, `api/` | `npm ci`, lint, type-check, tests y build |
+| Contratos OpenAPI | `api/`, `redocly.yaml` | Verificador propio, lint de Redocly, versión y changelog, cambios incompatibles con oasdiff |
+| **resultado** | siempre | Falla si falló algún job; los omitidos cuentan como OK |
+
+**Protección de `main`** (Settings → Branches → Add rule): exigir PR, exigir solo el check **`resultado`** y no permitir push directo. No hay que marcar como obligatorios los demás jobs, porque se omiten cuando su carpeta no cambia.
+
+Los `package-lock.json` de `admin-bff/` y `admin-web/` tienen que estar commiteados (`npm ci` los exige). Dependabot (`.github/dependabot.yml`) abre un PR semanal por grupo para actualizar acciones y dependencias.
+
 ## Convenciones
 
 - Identificadores, paquetes y deep links: `specs/architecture.md` §8.

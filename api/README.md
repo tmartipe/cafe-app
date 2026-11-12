@@ -20,6 +20,9 @@ python scripts/check-openapi.py api
 
 # Lint con Redocly (reglas en redocly.yaml, en la raíz)
 npx @redocly/cli lint
+
+# Versión y changelog contra main (lo corre el CI en cada PR, sobre los contratos unidos con bundle)
+python scripts/check-contract-versions.py --base build/api/base --head build/api/head --changelog api/CHANGELOG.md
 ```
 
 ## Generar código

@@ -1,0 +1,19 @@
+# Configuración de Redocly CLI para los contratos (lint y bundle).
+#   npx @redocly/cli lint
+#   npx @redocly/cli bundle mobile -o build/api/openapi-mobile.bundled.yaml
+apis:
+  mobile:
+    root: api/openapi-mobile.yaml
+  admin:
+    root: api/openapi-admin.yaml
+  bff:
+    root: api/openapi-bff.yaml
+
+extends:
+  - recommended
+
+rules:
+  info-license: off              # API privada
+  operation-operationId: error
+  operation-4xx-response: error
+  no-unused-components: warn
