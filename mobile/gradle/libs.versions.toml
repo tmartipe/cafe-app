@@ -1,19 +1,19 @@
 # Versiones verificadas en noviembre de 2026 (ver specs/constitution.md §1).
 [versions]
-kotlin = "2.4.0"
-agp = "9.3.3"
-composeMultiplatform = "1.12.0"
-composeMaterial3 = "1.12.0-alpha03"          # Material3 que acompaña a Compose Multiplatform 1.12.0
+kotlin = "2.4.21"
+agp = "9.5.1"
+composeMultiplatform = "1.12.2"
+composeMaterial3 = "1.13.0-beta02"          # Material3 que acompaña a Compose Multiplatform 1.12.0
 androidxLifecycle = "2.11.0"                  # org.jetbrains.androidx.lifecycle (Compose Multiplatform 1.12.0)
 androidxNavigation = "2.10.0-alpha02"         # org.jetbrains.androidx.navigation (Compose Multiplatform 1.12.0)
 androidxActivity = "1.13.0"
-ktor = "3.5.0"
+ktor = "3.6.1"
 koin = "4.2.2"
-kotlinxSerialization = "1.9.0"
-kotlinxDatetime = "0.7.1"
-kotlinxCoroutines = "1.10.2"
+kotlinxSerialization = "1.12.0"
+kotlinxDatetime = "0.8.0"
+kotlinxCoroutines = "1.11.0"
 jsonSchemaValidator = "1.5.7"            # solo tests de contrato (JVM)
-jacksonYaml = "2.19.2"
+jacksonYaml = "2.23.0"
 
 android-compileSdk = "37"          # Compose Multiplatform 1.12 (Material3, Navigation) exige API 37
 android-targetSdk = "36"
