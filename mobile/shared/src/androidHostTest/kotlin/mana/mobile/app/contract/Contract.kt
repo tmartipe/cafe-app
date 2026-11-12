@@ -49,7 +49,7 @@ object Contract {
     fun schema(file: String, name: String): JsonNode {
         val node = doc(file).at("/components/schemas/$name")
         check(!node.isMissingNode) { "$file no tiene el esquema $name" }
-        return deref(node, file)
+        return deref(node, file, stripExamples = true)
     }
 
     /** Ejemplo de la respuesta `status` de la operación `operationId`. */
@@ -110,8 +110,12 @@ object Contract {
             .mapNotNull { media -> media.get("example") ?: media.path("examples").elements().asSequence().firstOrNull()?.get("value") }
             .firstOrNull()
 
-    /** Copia del nodo con los `$ref` (internos o a otro archivo) reemplazados por su contenido. */
-    private fun deref(node: JsonNode, file: String, depth: Int = 0): JsonNode {
+    /**
+     * Copia del nodo con los `$ref` (internos o a otro archivo) reemplazados por su contenido.
+     * Con [stripExamples] descarta `example`, que es de OpenAPI y no de JSON Schema: solo al armar un
+     * esquema para validar; al buscar ejemplos de requests y respuestas hay que conservarlos.
+     */
+    private fun deref(node: JsonNode, file: String, depth: Int = 0, stripExamples: Boolean = false): JsonNode {
         check(depth < 64) { "ciclo de \$ref en $file" }
         return when {
             node.isObject && node.has("\$ref") -> {
@@ -121,18 +125,17 @@ object Contract {
                 }
                 val target = doc(targetFile).at(pointer)
                 check(!target.isMissingNode) { "\$ref roto: $ref (desde $file)" }
-                deref(target, targetFile, depth + 1)
+                deref(target, targetFile, depth + 1, stripExamples)
             }
             node.isObject -> {
                 val copy = json.createObjectNode()
                 node.fields().forEach { (k, v) ->
-                    // `example` es de OpenAPI, no de JSON Schema: se descarta para no ensuciar el validador.
-                    if (k != "example") copy.set<JsonNode>(k, deref(v, file, depth + 1))
+                    if (!(stripExamples && k == "example")) copy.set<JsonNode>(k, deref(v, file, depth + 1, stripExamples))
                 }
                 copy
             }
             node.isArray -> json.createArrayNode().also { arr ->
-                node.forEach { arr.add(deref(it, file, depth + 1)) }
+                node.forEach { arr.add(deref(it, file, depth + 1, stripExamples)) }
             } as ArrayNode
             else -> node
         }
