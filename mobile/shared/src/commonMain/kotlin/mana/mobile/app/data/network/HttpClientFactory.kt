@@ -13,10 +13,15 @@ import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
 import mana.mobile.app.AppConfig
 
-/** JSON de la API: camelCase, tolerante a campos nuevos (constitution P6, cambios aditivos). */
+/**
+ * JSON de la API: camelCase y tolerante a campos nuevos (constitution P6, cambios aditivos).
+ * `encodeDefaults` va en `true` para que un campo obligatorio del contrato con valor por defecto
+ * (por ejemplo un `false`) igual se envíe; los opcionales `null` se omiten (`explicitNulls = false`).
+ */
 val ApiJson = Json {
     ignoreUnknownKeys = true
     explicitNulls = false
+    encodeDefaults = true
 }
 
 /** Ruta base de la API mobile: las requests usan rutas relativas, por ejemplo `get("app-config")`. */

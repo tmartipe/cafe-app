@@ -280,7 +280,8 @@ jobs:
           fi
           exit $status
 
-      # TODO(SCRUM-23): regenerar el cliente Ktor y los tipos TypeScript y fallar si hay diferencias.
+      # Coincidencia código ↔ contrato (SCRUM-23): los DTOs Kotlin se validan en ContractDtoTest (job mobile)
+      # y los tipos TypeScript se regeneran en cada npm ci (job node). Los dos corren cuando cambia api/.
 
   # ------------------------------------------------------------------ resultado (check obligatorio)
   resultado:
