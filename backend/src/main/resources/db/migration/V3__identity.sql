@@ -44,7 +44,9 @@ CREATE TABLE device_session (
     expires_at        TIMESTAMPTZ NOT NULL,
     revoked_at        TIMESTAMPTZ,
     revoked_reason    TEXT        CHECK (revoked_reason IN ('ROTATED', 'REUSE_DETECTED', 'REPLACED', 'LOGOUT')),
-    replaced_by       UUID        REFERENCES device_session (id),          -- sesión que la reemplazó al rotar
+    -- Sesión que la reemplazó al rotar. Diferida: al rotar se marca la vieja antes de insertar la nueva,
+    -- porque el índice único por instalación no admite dos sesiones activas a la vez.
+    replaced_by       UUID        REFERENCES device_session (id) DEFERRABLE INITIALLY DEFERRED,
     CHECK ((revoked_at IS NULL) = (revoked_reason IS NULL))
 );
 -- AUTH-R25: una sesión activa por usuario e instalación.
