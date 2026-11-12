@@ -1,0 +1,48 @@
+package mana.mobile.app.data.remote.dto
+
+import kotlinx.serialization.Serializable
+
+/** `TokenPair` de `api/common.yaml`. */
+@Serializable
+data class TokenPairDto(
+    val accessToken: String,
+    val refreshToken: String,
+    val tokenType: String = "Bearer",
+    val expiresIn: Long,
+) {
+    override fun toString() = "TokenPairDto(expiresIn=$expiresIn)" // AUTH-NF3: sin tokens en logs
+}
+
+/** `RefreshTokenRequest` de `api/common.yaml`. */
+@Serializable
+data class RefreshTokenRequestDto(val refreshToken: String) {
+    override fun toString() = "RefreshTokenRequestDto(****)"
+}
+
+/** `Device` de `api/openapi-mobile.yaml` (AUTH-R25). */
+@Serializable
+data class DeviceDto(
+    val installationId: String,
+    val platform: String,
+    val model: String? = null,
+)
+
+/** `MemberSummary` de `api/openapi-mobile.yaml`. */
+@Serializable
+data class MemberSummaryDto(
+    val id: String,
+    val memberNumber: Long,
+    val firstName: String,
+    val emailVerified: Boolean,
+)
+
+/** `AuthSession` de `api/openapi-mobile.yaml`: respuesta de registro, login y login social (AUTH-R5). */
+@Serializable
+data class AuthSessionDto(
+    val tokens: TokenPairDto,
+    val memberSecret: String,
+    val isNewAccount: Boolean,
+    val user: MemberSummaryDto,
+) {
+    override fun toString() = "AuthSessionDto(user=${user.id}, isNewAccount=$isNewAccount)"
+}
