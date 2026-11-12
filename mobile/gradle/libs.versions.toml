@@ -12,6 +12,8 @@ koin = "4.2.2"
 kotlinxSerialization = "1.9.0"
 kotlinxDatetime = "0.7.1"
 kotlinxCoroutines = "1.10.2"
+jsonSchemaValidator = "1.5.7"            # solo tests de contrato (JVM)
+jacksonYaml = "2.19.2"
 
 android-compileSdk = "37"          # Compose Multiplatform 1.12 (Material3, Navigation) exige API 37
 android-targetSdk = "36"
@@ -47,6 +49,8 @@ koin-android = { module = "io.insert-koin:koin-android", version.ref = "koin" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
 kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "kotlinxDatetime" }
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
+json-schema-validator = { module = "com.networknt:json-schema-validator", version.ref = "jsonSchemaValidator" }
+jackson-dataformat-yaml = { module = "com.fasterxml.jackson.dataformat:jackson-dataformat-yaml", version.ref = "jacksonYaml" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "kotlinxCoroutines" }
 
 [plugins]

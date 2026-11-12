@@ -1,0 +1,88 @@
+package mana.mobile.app.contract
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import mana.mobile.app.data.remote.dto.AppConfigDto
+import mana.mobile.app.data.remote.dto.FeaturesDto
+import mana.mobile.app.data.remote.dto.FieldErrorDto
+import mana.mobile.app.data.remote.dto.ProblemDto
+import mana.mobile.app.data.remote.dto.TermsDto
+
+/**
+ * Los DTOs escritos a mano cumplen el contrato (SCRUM-23). Cada DTO nuevo suma acá su par de tests:
+ * el ejemplo del contrato se decodifica, y el DTO serializado valida contra el esquema.
+ */
+class ContractDtoTest {
+
+    // ---------------------------------------------------------------- app-config
+
+    @Test
+    fun appConfigExampleDecodes() {
+        val dto = Contract.decode(AppConfigDto.serializer(), Contract.responseExample(Contract.MOBILE, "getAppConfig", "200"))
+
+        assertEquals("0.1.0", dto.minSupportedVersion)
+        assertEquals(false, dto.features.appleSignIn)
+    }
+
+    @Test
+    fun appConfigConformsToSchema() {
+        val dto = AppConfigDto(
+            minSupportedVersion = "0.1.0",
+            latestVersion = "0.2.0",
+            storeUrl = "https://play.google.com/store/apps/details?id=mana.mobile.app",
+            terms = TermsDto("2026-11", "https://mana.example/terminos", "https://mana.example/privacidad"),
+            // Los dos en false: con encodeDefaults apagado no se enviarían y el esquema los exige.
+            features = FeaturesDto(googleSignIn = false, appleSignIn = false),
+        )
+
+        Contract.assertConforms(AppConfigDto.serializer(), dto, Contract.MOBILE, "AppConfig")
+    }
+
+    // ---------------------------------------------------------------- errores (Problem)
+
+    @Test
+    fun everyProblemExampleDecodes() {
+        val examples = Contract.componentResponseExamples(Contract.COMMON) +
+            Contract.componentResponseExamples(Contract.MOBILE)
+
+        assertTrue(examples.size >= 10, "se esperaban los ejemplos de error de common y mobile")
+        examples.forEach { (name, example) ->
+            val problem = Contract.decode(ProblemDto.serializer(), example)
+            assertTrue(problem.code.isNotBlank(), "$name sin code")
+        }
+    }
+
+    @Test
+    fun validationProblemKeepsFieldErrors() {
+        val problem = Contract.decode(ProblemDto.serializer(), Contract.componentResponseExamples(Contract.COMMON).getValue("BadRequest"))
+
+        assertEquals("VALIDATION_FAILED", problem.code)
+        assertEquals("email", problem.errors.single().field)
+    }
+
+    @Test
+    fun problemConformsToSchema() {
+        val problem = ProblemDto(
+            title = "Hay datos inválidos",
+            status = 400,
+            code = "VALIDATION_FAILED",
+            errors = listOf(FieldErrorDto("email", "INVALID_FORMAT", "El email no es válido.")),
+        )
+
+        Contract.assertConforms(ProblemDto.serializer(), problem, Contract.COMMON, "Problem")
+    }
+
+    // ---------------------------------------------------------------- el validador detecta errores
+
+    @Test
+    fun validatorRejectsWhatTheContractDoesNotAllow() {
+        val missingField = """{"minSupportedVersion":"0.1.0","latestVersion":"0.2.0","storeUrl":"https://x.example",
+            "terms":{"version":"1","termsUrl":"https://x.example/t","privacyUrl":"https://x.example/p"},
+            "features":{"googleSignIn":true}}"""
+        val badFormat = """{"type":"about:blank","title":"x","status":99,"code":"minusculas"}"""
+
+        assertTrue(Contract.validate(missingField, Contract.MOBILE, "AppConfig").isNotEmpty(), "faltaba appleSignIn")
+        assertTrue(Contract.validate(badFormat, Contract.COMMON, "Problem").size >= 2, "status y code inválidos")
+    }
+}
