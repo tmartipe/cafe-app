@@ -36,8 +36,18 @@ management:
     mail:
       enabled: false              # el SMTP no debe tumbar el health check
 
-# Configuración remota de la app (GET /api/mobile/v1/app-config, SCRUM-27).
 mana:
+  # Tokens de la app mobile (SCRUM-36, design.md 01). Las claves nunca van en el repo.
+  auth:
+    issuer: mana-backend
+    access-token-ttl: PT15M
+    mobile-refresh-ttl: P30D        # se extiende con cada refresh
+    refresh-reuse-grace: PT10S      # reintento con el token recién rotado (design.md, Refresh)
+    jwt-signing-key: ${JWT_SIGNING_KEY:}                     # RSA privada, PEM PKCS#8
+    member-secret-key: ${MEMBER_SECRET_ENCRYPTION_KEY:}      # AES-256, 32 bytes en Base64
+    dev-keys: false                 # true solo en local y tests: genera las claves que falten
+
+  # Configuración remota de la app (GET /api/mobile/v1/app-config, SCRUM-27).
   app-config:
     android:
       min-supported-version: ${APP_ANDROID_MIN_VERSION:0.1.0}

@@ -38,8 +38,10 @@ create table device_session (           -- una por dispositivo mobile o por logi
   member_secret_enc   bytea,                      -- cifrado (solo MOBILE + CUSTOMER)
   created_at          timestamptz not null,
   last_used_at        timestamptz not null,
-  expires_at          timestamptz not null,       -- vencimiento absoluto (30 días mobile, 7 días staff)
-  revoked_at          timestamptz
+  expires_at          timestamptz not null,       -- mobile: 30 días desde el último refresh; staff: 7 días fijos
+  revoked_at          timestamptz,
+  revoked_reason      text,                       -- ROTATED | REUSE_DETECTED | REPLACED | LOGOUT
+  replaced_by         uuid references device_session  -- sesión creada al rotar (gracia del refresh)
 );
 -- AUTH-R25: una sesión activa por usuario e instalación
 create unique index on device_session (user_id, installation_id) where revoked_at is null and installation_id is not null;
@@ -192,7 +194,13 @@ refresh(rt):
   if s.revoked_at != null → revocar todas las sesiones con s.token_family → 401   (R6)
   marcar s revocada; crear sesión nueva con la misma token_family y el mismo member_secret
 ```
-Para tolerar dos requests concurrentes con el mismo refresh token, se acepta el token recién rotado durante 10 segundos.
+Cada refresh token es una fila de `device_session`: rotar marca la fila `ROTATED`, guarda en `replaced_by` la fila nueva y conserva `token_family` y `member_secret_enc`. La búsqueda por hash toma un lock de fila (`FOR UPDATE`), así dos refresh simultáneos con el mismo token se ordenan.
+
+**Gracia de 10 segundos:** si llega un token rotado hace menos de 10 s y la sesión que lo reemplazó sigue activa, se trata como un reintento del cliente que no recibió la respuesta: se rota esa sesión sucesora y se devuelve un par nuevo, sin revocar la familia. Pasada la gracia, es reutilización (R6).
+
+**Vencimiento:** en mobile cada refresh extiende la sesión 30 días (un socio activo no vuelve a iniciar sesión); en staff el vencimiento de 7 días es fijo para toda la familia.
+
+**Access token:** JWT RS256 con `iss = mana-backend`, `aud = mana-mobile`, `sub` = id del usuario, `sid` = sesión y `role`. El resto de `/api/mobile/v1/**` (salvo los endpoints con `security: []`) exige un access token válido.
 
 ### Bootstrap del primer ADMIN (R20)
 `ApplicationRunner` en el módulo `identity`, dentro de una transacción con `pg_advisory_xact_lock` para que dos instancias no lo creen dos veces. Crea el usuario con `role = ADMIN`, `email_verified = true` y `must_change_password = true`, y escribe en el log solo el email.
@@ -225,7 +233,7 @@ En una sola transacción: `status = DELETED`, email reemplazado por `deleted+<id
 |---|---|
 | `JWT_SIGNING_KEY` | Clave privada RS256 (PEM). En el perfil `local`, si falta, se genera una al arrancar. |
 | `CODE_PEPPER` | Secreto para el HMAC de los códigos de 6 dígitos |
-| `MEMBER_SECRET_ENCRYPTION_KEY` | Clave AES-256 para cifrar `member_secret` |
+| `MEMBER_SECRET_ENCRYPTION_KEY` | Clave AES-256-GCM (32 bytes en Base64) para cifrar `member_secret`. El perfil `local` trae una fija de desarrollo. |
 | `GOOGLE_OAUTH_CLIENT_IDS` | Client IDs aceptados como `aud` (Web, iOS), separados por coma |
 | `BOOTSTRAP_ADMIN_EMAIL` / `BOOTSTRAP_ADMIN_PASSWORD` / `BOOTSTRAP_ADMIN_NAME` | Primer ADMIN (R20) |
 | `BFF_API_KEY` | Secreto compartido backend ↔ BFF (R26). El BFF lo lee con el mismo nombre. |
