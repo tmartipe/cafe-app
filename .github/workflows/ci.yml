@@ -3,6 +3,7 @@
 # Un solo workflow con detección de cambios: cada job corre solo si cambió su carpeta, y el job
 # final "resultado" resume todo. En la protección de `main` hay que exigir únicamente el check
 # "CI / resultado"; así un PR que no toca mobile no queda esperando un job que nunca corre.
+# El job de iOS (macOS) corre solo en main, no en PRs.
 
 name: CI
 
@@ -148,8 +149,10 @@ jobs:
   mobile-ios:
     name: Mobile · iOS (compilación y tests)
     needs: changes
-    if: needs.changes.outputs.mobile == 'true'
-    # Los runners macOS consumen minutos x10 en repos privados: solo corre si cambió mobile/ o api/.
+    # Solo en main (push o manual), nunca en PRs: los runners macOS consumen minutos x10 en repos
+    # privados y a veces no hay capacidad, lo que dejaba los PRs bloqueados. En PRs el job queda
+    # "skipped" y resultado lo acepta. Si falla en main, se arregla con un PR de seguimiento.
+    if: needs.changes.outputs.mobile == 'true' && github.event_name != 'pull_request'
     runs-on: macos-latest
     timeout-minutes: 45
     defaults:
