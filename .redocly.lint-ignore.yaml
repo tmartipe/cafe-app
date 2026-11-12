@@ -1,0 +1,6 @@
+# Excepciones puntuales al lint de Redocly (ver redocly.yaml).
+# Cada excepción explica por qué; no agregar excepciones sin motivo.
+api/openapi-bff.yaml:
+  # El health check no tiene errores de cliente: responde 200 o no responde.
+  operation-4xx-response:
+    - '#/paths/~1bff~1health/get/responses'

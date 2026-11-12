@@ -12,7 +12,7 @@ koin = "4.2.2"
 kotlinxSerialization = "1.9.0"
 kotlinxDatetime = "0.7.1"
 
-android-compileSdk = "36"
+android-compileSdk = "37"          # Compose Multiplatform 1.12 (Material3, Navigation) exige API 37
 android-targetSdk = "36"
 android-minSdk = "26"
 
