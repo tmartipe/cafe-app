@@ -40,6 +40,13 @@ updates:
     directory: /admin-web
     schedule:
       interval: weekly
+    ignore:
+      # eslint-plugin-react-hooks (incluso 7.x) declara peer eslint hasta ^9, y npm ci falla con ERESOLVE.
+      # admin-bff ya usa ESLint 10. Cuando react-hooks lo soporte, sacar este ignore y actualizar todo junto.
+      - dependency-name: "eslint"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@eslint/js"
+        update-types: ["version-update:semver-major"]
     groups:
       admin-web:
         patterns: ["*"]

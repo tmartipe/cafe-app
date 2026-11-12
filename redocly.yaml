@@ -17,3 +17,4 @@ rules:
   operation-operationId: error
   operation-4xx-response: error
   no-unused-components: warn
+  no-server-example.com: off     # los servers localhost y .example son intencionales (local y dominio provisorio)
