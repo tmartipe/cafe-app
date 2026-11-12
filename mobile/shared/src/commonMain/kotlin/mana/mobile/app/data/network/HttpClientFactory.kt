@@ -1,6 +1,8 @@
 package mana.mobile.app.data.network
 
 import io.ktor.client.HttpClient
+import io.ktor.client.HttpClientConfig
+import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.plugins.logging.LogLevel
@@ -17,18 +19,25 @@ val ApiJson = Json {
     explicitNulls = false
 }
 
+/** Ruta base de la API mobile: las requests usan rutas relativas, por ejemplo `get("app-config")`. */
+const val MOBILE_API_BASE_PATH = "api/mobile/v1/"
+
 /**
- * Cliente HTTP base de la app. El motor (OkHttp en Android, Darwin en iOS) se toma del classpath
- * de cada plataforma. La autenticación con refresh se agrega en SCRUM-38.
+ * Cliente HTTP base de la app. En producción el motor (OkHttp en Android, Darwin en iOS) se toma del
+ * classpath de cada plataforma; los tests pasan un `MockEngine`. La autenticación con refresh se agrega
+ * en SCRUM-38.
  */
-fun createHttpClient(config: AppConfig): HttpClient = HttpClient {
-    expectSuccess = false
-    install(ContentNegotiation) { json(ApiJson) }
-    install(Logging) { level = LogLevel.INFO }
-    defaultRequest {
-        url(config.apiBaseUrl)
-        header("X-App-Version", config.appVersion)
-        header("X-Platform", config.platform.headerValue)
-        header(HttpHeaders.AcceptLanguage, "es-AR")
+fun createHttpClient(config: AppConfig, engine: HttpClientEngine? = null): HttpClient {
+    val setup: HttpClientConfig<*>.() -> Unit = {
+        expectSuccess = false
+        install(ContentNegotiation) { json(ApiJson) }
+        install(Logging) { level = LogLevel.INFO }
+        defaultRequest {
+            url(config.apiBaseUrl.trimEnd('/') + "/" + MOBILE_API_BASE_PATH)
+            header("X-App-Version", config.appVersion)
+            header("X-Platform", config.platform.headerValue)
+            header(HttpHeaders.AcceptLanguage, "es-AR")
+        }
     }
+    return if (engine != null) HttpClient(engine, setup) else HttpClient(setup)
 }

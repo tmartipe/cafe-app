@@ -11,6 +11,13 @@ spring:
           time_zone: UTC          # constitution P5
   flyway:
     locations: classpath:db/migration
+  messages:
+    basename: messages
+    fallback-to-system-locale: false
+  web:
+    locale: es_AR                 # idioma por defecto si no llega Accept-Language
+    resources:
+      add-mappings: false         # API pura: una ruta inexistente responde 404 NOT_FOUND
 
 server:
   port: 8080
@@ -28,3 +35,22 @@ management:
   health:
     mail:
       enabled: false              # el SMTP no debe tumbar el health check
+
+# Configuración remota de la app (GET /api/mobile/v1/app-config, SCRUM-27).
+mana:
+  app-config:
+    android:
+      min-supported-version: ${APP_ANDROID_MIN_VERSION:0.1.0}
+      latest-version: ${APP_ANDROID_LATEST_VERSION:0.1.0}
+      store-url: https://play.google.com/store/apps/details?id=mana.mobile.app
+    ios:
+      min-supported-version: ${APP_IOS_MIN_VERSION:0.1.0}
+      latest-version: ${APP_IOS_LATEST_VERSION:0.1.0}
+      store-url: ${APP_IOS_STORE_URL:https://apps.apple.com/app/mana-app}  # se reemplaza al publicar
+    terms:
+      version: ${TERMS_VERSION:2026-11}
+      terms-url: ${TERMS_URL:https://mana.example/terminos}
+      privacy-url: ${PRIVACY_URL:https://mana.example/privacidad}
+    features:
+      google-sign-in: ${FEATURE_GOOGLE_SIGN_IN:true}
+      apple-sign-in: ${FEATURE_APPLE_SIGN_IN:false}
