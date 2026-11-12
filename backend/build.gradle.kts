@@ -2,7 +2,7 @@ import org.springframework.boot.gradle.plugin.SpringBootPlugin
 
 plugins {
     java
-    id("org.springframework.boot") version "4.1.1"
+    id("org.springframework.boot") version "4.1.2"
 }
 
 group = "mana"
@@ -18,7 +18,7 @@ repositories {
     mavenCentral()
 }
 
-val springModulithVersion = "2.1.1"
+val springModulithVersion = "2.1.2"
 
 dependencies {
     // BOMs: versiones gestionadas por Spring Boot y Spring Modulith (sin el plugin dependency-management).
