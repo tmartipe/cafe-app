@@ -17,6 +17,9 @@ public final class ErrorCodes {
     public static final String RATE_LIMITED = "RATE_LIMITED";
     public static final String INTERNAL_ERROR = "INTERNAL_ERROR";
 
+    // Autenticación (design.md 01, Errores)
+    public static final String AUTH_REFRESH_INVALID = "AUTH_REFRESH_INVALID";
+
     /** Motivos de {@link FieldErrorView#code()} (contrato: {@code FieldError.code}). */
     public static final String FIELD_REQUIRED = "REQUIRED";
     public static final String FIELD_INVALID_FORMAT = "INVALID_FORMAT";

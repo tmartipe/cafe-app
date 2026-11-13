@@ -1,0 +1,13 @@
+package mana.backend.model;
+
+/** Por qué se revocó una {@code device_session}. */
+public enum RevocationReason {
+    /** Se usó su refresh token y se reemplazó por una sesión nueva de la misma familia (AUTH-R6). */
+    ROTATED,
+    /** Se presentó un refresh token ya rotado: se revoca toda la familia (AUTH-R6). */
+    REUSE_DETECTED,
+    /** El mismo usuario inició sesión de nuevo desde la misma instalación (AUTH-R25). */
+    REPLACED,
+    /** El usuario cerró sesión (AUTH-R8). */
+    LOGOUT
+}
