@@ -25,15 +25,23 @@ npx @redocly/cli lint
 python scripts/check-contract-versions.py --base build/api/base --head build/api/head --changelog api/CHANGELOG.md
 ```
 
-## Generar código
+## Del contrato al código (SCRUM-23)
 
-Los contratos referencian `common.yaml` con `$ref`. Para generar código primero se unen en un solo archivo:
+| Cliente | Cómo | Qué garantiza que coincida |
+|---|---|---|
+| **Mobile (Kotlin)** | DTOs `@Serializable` escritos a mano en `mobile/shared/.../data/remote/dto/`, con los mismos nombres de campo que el contrato. | `ContractDtoTest` (`shared/src/androidHostTest`) lee estos YAML y, por cada DTO: **(1)** decodifica los ejemplos del contrato en modo estricto (un campo que el DTO no modela hace fallar el test) y **(2)** valida el DTO serializado contra el JSON Schema del contrato (2020-12, con formatos y `additionalProperties`). |
+| **BFF (TypeScript)** | Tipos generados desde `openapi-admin.yaml` con `openapi-typescript` en cada `npm install` → `admin-bff/src/generated/` (no se commitea). Alias en `src/api-types.ts`. | `npm run typecheck`: si el contrato cambia y el código no, no compila. |
+| **Admin web (TypeScript)** | Igual, desde `openapi-bff.yaml` → `admin-web/src/generated/`. | `npm run typecheck`. |
+
+Al agregar un DTO en mobile, se suma su par de tests en `ContractDtoTest` (decodificar el ejemplo + validar el DTO serializado). Si un esquema no tiene ejemplo, se agrega al contrato: los ejemplos son parte de la fuente de verdad.
+
+Como el CI corre mobile y Node también cuando cambia `api/`, un cambio de contrato que rompe a un cliente falla en el mismo PR.
+
+Para unir un contrato con sus `$ref` en un solo archivo (por ejemplo para importarlo en Postman):
 
 ```powershell
 npx @redocly/cli bundle mobile -o build/api/openapi-mobile.bundled.yaml
 ```
-
-La elección del generador para Kotlin y TypeScript, y el chequeo en CI de que el código generado está al día, se definen en SCRUM-23 y SCRUM-20.
 
 ## Versionado
 

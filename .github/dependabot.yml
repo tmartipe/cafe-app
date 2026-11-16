@@ -22,6 +22,12 @@ updates:
     directory: /mobile
     schedule:
       interval: weekly
+    ignore:
+      # Sin betas: Dependabot solo propone versiones preliminares (alpha/beta/rc) de dependencias que ya
+      # están en una preliminar, y Material3 de Compose Multiplatform lo está. Se actualiza a mano junto con
+      # composeMultiplatform (ver el comentario en libs.versions.toml). navigation-compose ya tiene una
+      # versión estable (PR #13): una vez en estable, Dependabot deja de proponer preliminares para ella.
+      - dependency-name: "org.jetbrains.compose.material3:*"
     groups:
       mobile:
         patterns: ["*"]

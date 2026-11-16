@@ -11,6 +11,19 @@ spring:
           time_zone: UTC          # constitution P5
   flyway:
     locations: classpath:db/migration
+  modulith:
+    events:
+      jdbc:
+        schema-initialization:
+          enabled: true           # tabla event_publication de Spring Modulith (eventos de dominio)
+      republish-outstanding-events-on-restart: true
+  messages:
+    basename: messages
+    fallback-to-system-locale: false
+  web:
+    locale: es_AR                 # idioma por defecto si no llega Accept-Language
+    resources:
+      add-mappings: false         # API pura: una ruta inexistente responde 404 NOT_FOUND
 
 server:
   port: 8080
@@ -28,3 +41,38 @@ management:
   health:
     mail:
       enabled: false              # el SMTP no debe tumbar el health check
+
+mana:
+  # Tokens de la app mobile (SCRUM-36, design.md 01). Las claves nunca van en el repo.
+  auth:
+    issuer: mana-backend
+    access-token-ttl: PT15M
+    mobile-refresh-ttl: P30D        # se extiende con cada refresh
+    refresh-reuse-grace: PT10S      # reintento con el token recién rotado (design.md, Refresh)
+    jwt-signing-key: ${JWT_SIGNING_KEY:}                     # RSA privada, PEM PKCS#8
+    member-secret-key: ${MEMBER_SECRET_ENCRYPTION_KEY:}      # AES-256, 32 bytes en Base64
+    code-pepper: ${CODE_PEPPER:}                             # HMAC de los códigos de 6 dígitos
+    verification-code-ttl: PT30M    # AUTH-R2
+    dev-keys: false                 # true solo en local y tests: genera las claves que falten
+
+  # Emails transaccionales (código de verificación). El SMTP se configura con SPRING_MAIL_HOST/PORT/...
+  mail:
+    from: ${MAIL_FROM:Maná App <no-reply@mana.example>}
+
+  # Configuración remota de la app (GET /api/mobile/v1/app-config, SCRUM-27).
+  app-config:
+    android:
+      min-supported-version: ${APP_ANDROID_MIN_VERSION:0.1.0}
+      latest-version: ${APP_ANDROID_LATEST_VERSION:0.1.0}
+      store-url: https://play.google.com/store/apps/details?id=mana.mobile.app
+    ios:
+      min-supported-version: ${APP_IOS_MIN_VERSION:0.1.0}
+      latest-version: ${APP_IOS_LATEST_VERSION:0.1.0}
+      store-url: ${APP_IOS_STORE_URL:https://apps.apple.com/app/mana-app}  # se reemplaza al publicar
+    terms:
+      version: ${TERMS_VERSION:2026-11}
+      terms-url: ${TERMS_URL:https://mana.example/terminos}
+      privacy-url: ${PRIVACY_URL:https://mana.example/privacidad}
+    features:
+      google-sign-in: ${FEATURE_GOOGLE_SIGN_IN:true}
+      apple-sign-in: ${FEATURE_APPLE_SIGN_IN:false}
