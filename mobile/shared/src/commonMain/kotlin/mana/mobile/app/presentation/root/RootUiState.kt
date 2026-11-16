@@ -16,15 +16,17 @@ sealed interface RootUiState {
     /** Sin sesión: bienvenida (AUTH-R0). */
     data class Welcome(val options: WelcomeOptions) : RootUiState
 
-    /** Con sesión válida: directo al home (AUTH-R0). */
-    data class Home(val user: SessionUser) : RootUiState
+    /**
+     * Con sesión válida: directo al home (AUTH-R0). Recién registrado, primero "Ingresá el código" (AUTH-R2).
+     */
+    data class Home(val user: SessionUser, val promptEmailVerification: Boolean = false) : RootUiState
 
     companion object {
         fun from(decision: StartupDecision?, session: SessionState, platform: Platform): RootUiState = when {
             decision == null -> Loading
             decision is StartupDecision.UpdateRequired -> UpdateRequired(decision.storeUrl)
             session is SessionState.Unknown -> Loading
-            session is SessionState.LoggedIn -> Home(session.user)
+            session is SessionState.LoggedIn -> Home(session.user, session.promptEmailVerification)
             else -> Welcome(WelcomeOptions.from((decision as StartupDecision.Continue).config, platform))
         }
     }
@@ -39,6 +41,8 @@ data class WelcomeOptions(
     val showApple: Boolean,
     val termsUrl: String?,
     val privacyUrl: String?,
+    /** Versión vigente que se envía al registrarse (AUTH-R1). `null` sin `app-config`: no se puede registrar. */
+    val termsVersion: String? = null,
 ) {
     companion object {
         fun from(config: AppConfigDto?, platform: Platform) = WelcomeOptions(
@@ -46,6 +50,7 @@ data class WelcomeOptions(
             showApple = platform == Platform.IOS && config?.features?.appleSignIn == true,
             termsUrl = config?.terms?.termsUrl,
             privacyUrl = config?.terms?.privacyUrl,
+            termsVersion = config?.terms?.version,
         )
     }
 }

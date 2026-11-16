@@ -20,4 +20,6 @@ public record AuthProperties(
         @NotNull Duration refreshReuseGrace,
         String jwtSigningKey,
         String memberSecretKey,
+        String codePepper,
+        @NotNull Duration verificationCodeTtl,
         boolean devKeys) {}
