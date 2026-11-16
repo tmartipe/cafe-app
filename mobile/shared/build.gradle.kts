@@ -46,6 +46,7 @@ kotlin {
 
             implementation(libs.ktor.client.core)
             implementation(libs.ktor.client.content.negotiation)
+            implementation(libs.ktor.client.auth)
             implementation(libs.ktor.client.logging)
             implementation(libs.ktor.serialization.kotlinx.json)
 
@@ -62,9 +63,15 @@ kotlin {
         iosMain.dependencies {
             implementation(libs.ktor.client.darwin)
         }
+        getByName("androidHostTest").dependencies {
+            // Tests de contrato: los DTOs se validan contra api/*.yaml (SCRUM-23).
+            implementation(libs.json.schema.validator)
+            implementation(libs.jackson.dataformat.yaml)
+        }
         commonTest.dependencies {
             implementation(libs.kotlin.test)
             implementation(libs.ktor.client.mock)
+            implementation(libs.kotlinx.coroutines.test)
         }
     }
 }
@@ -72,4 +79,10 @@ kotlin {
 compose.resources {
     publicResClass = false
     packageOfResClass = "mana.mobile.app.resources"
+}
+
+// Los tests de contrato leen los YAML de api/ (raíz del monorepo).
+tasks.withType<Test>().configureEach {
+    systemProperty("mana.contract.dir", rootProject.layout.projectDirectory.dir("../api").asFile.absolutePath)
+    inputs.dir(rootProject.layout.projectDirectory.dir("../api")).withPropertyName("contracts")
 }
