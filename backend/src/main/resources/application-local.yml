@@ -19,3 +19,4 @@ mana:
     # La clave de member_secret es fija para que los QR sigan valiendo entre reinicios. SOLO DESARROLLO.
     dev-keys: true
     member-secret-key: ${MEMBER_SECRET_ENCRYPTION_KEY:ZGV2LW9ubHktbWVtYmVyLXNlY3JldC1rZXktMzJieXQ=}
+    code-pepper: ${CODE_PEPPER:dev-only-code-pepper}   # fijo: los códigos pendientes sobreviven un reinicio
