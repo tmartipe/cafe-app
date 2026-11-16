@@ -22,6 +22,12 @@ updates:
     directory: /mobile
     schedule:
       interval: weekly
+    ignore:
+      # Sin betas: Dependabot solo propone versiones preliminares (alpha/beta/rc) de dependencias que ya
+      # están en una preliminar, y Material3 de Compose Multiplatform lo está. Se actualiza a mano junto con
+      # composeMultiplatform (ver el comentario en libs.versions.toml). navigation-compose ya tiene una
+      # versión estable (PR #13): una vez en estable, Dependabot deja de proponer preliminares para ella.
+      - dependency-name: "org.jetbrains.compose.material3:*"
     groups:
       mobile:
         patterns: ["*"]
@@ -40,6 +46,13 @@ updates:
     directory: /admin-web
     schedule:
       interval: weekly
+    ignore:
+      # eslint-plugin-react-hooks (incluso 7.x) declara peer eslint hasta ^9, y npm ci falla con ERESOLVE.
+      # admin-bff ya usa ESLint 10. Cuando react-hooks lo soporte, sacar este ignore y actualizar todo junto.
+      - dependency-name: "eslint"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@eslint/js"
+        update-types: ["version-update:semver-major"]
     groups:
       admin-web:
         patterns: ["*"]
