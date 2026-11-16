@@ -1,12 +1,22 @@
 package mana.backend.controller;
 
 import jakarta.validation.Valid;
+import java.util.UUID;
+import mana.backend.dto.AuthSessionResponse;
 import mana.backend.dto.RefreshTokenRequest;
+import mana.backend.dto.RegisterRequest;
 import mana.backend.dto.TokenPairResponse;
+import mana.backend.dto.VerifyEmailRequest;
+import mana.backend.service.EmailVerificationService;
+import mana.backend.service.RegistrationService;
 import mana.backend.service.TokenService;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Autenticación de socios en la API mobile ({@code openapi-mobile.yaml}, tag {@code auth}). */
@@ -15,14 +25,43 @@ import org.springframework.web.bind.annotation.RestController;
 class AuthController {
 
     private final TokenService tokens;
+    private final RegistrationService registration;
+    private final EmailVerificationService emailVerification;
 
-    AuthController(TokenService tokens) {
+    AuthController(TokenService tokens, RegistrationService registration, EmailVerificationService emailVerification) {
         this.tokens = tokens;
+        this.registration = registration;
+        this.emailVerification = emailVerification;
+    }
+
+    /** {@code register} (AUTH-R1, R2, R25). Sin bearer. */
+    @PostMapping("/register")
+    @ResponseStatus(HttpStatus.CREATED)
+    AuthSessionResponse register(@Valid @RequestBody RegisterRequest request) {
+        return AuthSessionResponse.from(registration.register(request.toModel(), request.device().toModel()));
+    }
+
+    /** {@code verifyEmail} (AUTH-R2). */
+    @PostMapping("/verify-email")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void verifyEmail(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody VerifyEmailRequest request) {
+        emailVerification.verify(userId(jwt), request.code());
+    }
+
+    /** {@code resendVerificationEmail} (AUTH-R2): un reenvío por minuto. */
+    @PostMapping("/verify-email/resend")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    void resendVerificationEmail(@AuthenticationPrincipal Jwt jwt) {
+        emailVerification.resend(userId(jwt));
     }
 
     /** {@code refreshTokens}: rota el refresh token (AUTH-R6). No requiere bearer. */
     @PostMapping("/refresh")
     TokenPairResponse refresh(@Valid @RequestBody RefreshTokenRequest request) {
         return TokenPairResponse.from(tokens.refresh(request.refreshToken()));
+    }
+
+    private static UUID userId(Jwt jwt) {
+        return UUID.fromString(jwt.getSubject());
     }
 }

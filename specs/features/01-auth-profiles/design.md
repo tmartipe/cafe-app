@@ -157,10 +157,15 @@ Los tokens de staff no llevan `member_secret`. El JWT incluye el claim `role`, y
 ## Flujos
 
 ### Registro con email y verificación
-1. `POST /auth/register` crea `app_user` + `profile`, guarda `terms_accepted_at`, genera el código `VERIFY_EMAIL`, publica `UserRegistered` y devuelve la sesión.
-2. Un listener envía el email con el código vía `MailSender` (SMTP; Mailpit en local), fuera de la transacción.
+1. `POST /auth/register` crea `app_user` + `profile` (email en minúsculas, contraseña con Argon2id), guarda `terms_version` y `terms_accepted_at`, publica `UserRegistered` y devuelve la sesión (`201`).
+2. Un listener de `UserRegistered` (`@ApplicationModuleListener`: después del commit, en otro hilo) genera el código `VERIFY_EMAIL` y lo envía por email vía `JavaMailSender` (SMTP; Mailpit en local). El evento solo lleva el `userId`: el código no viaja en el evento porque los eventos quedan guardados en el registro de publicaciones de Spring Modulith (`event_publication`), que reintenta los que fallaron al reiniciar.
 3. La app muestra la pantalla "Ingresá el código" con opción de "Hacerlo después". El home muestra un banner hasta que se verifica.
 4. `POST /auth/verify-email` valida el código, marca `email_verified` y publica `EmailVerified`.
+5. `POST /auth/verify-email/resend` emite un código nuevo (el anterior queda invalidado) con un límite de 1 por minuto por usuario.
+
+**Códigos de 6 dígitos** (`VerificationCodeService`, compartido con la recuperación de contraseña): `SecureRandom`, se guarda `HMAC-SHA256(CODE_PEPPER, userId:propósito:código)`. Si no hay código vigente o venció → `AUTH_CODE_EXPIRED`; el quinto fallo y los siguientes → `AUTH_CODE_ATTEMPTS_EXCEEDED`; si no coincide → `AUTH_CODE_INVALID`. Los intentos fallidos se guardan aunque la respuesta sea un error.
+
+**Guard de email verificado:** `EmailVerificationService.requireVerified(userId)` responde `403 AUTH_EMAIL_NOT_VERIFIED`. Lo llaman los services de canje, cupones y créditos antes de tocar saldos (un método de service y no una anotación, para respetar las capas).
 
 ### Recuperación de contraseña
 ```
@@ -251,6 +256,9 @@ En una sola transacción: `status = DELETED`, email reemplazado por `deleted+<id
 - **Ktor**: dos clientes. El público (sin token) sirve para `app-config`, login, registro y refresh. El autenticado usa el plugin `Auth` con `bearer { refreshTokens { … } }`. `SessionRepository.refresh` tiene un mutex y recibe el refresh token del request que falló: si otro request ya renovó, devuelve el par nuevo sin llamar al backend.
 - **Resultado del refresh**: un `401`/`400` del refresh cierra la sesión y la app vuelve a la bienvenida. Un error de red o `5xx` conserva la sesión y el request falla.
 - **Estado de sesión**: `SessionRepository` expone `StateFlow<SessionState>` (`Unknown | LoggedOut | LoggedIn(user)`). `RootViewModel` lo combina con `app-config`: splash hasta resolver los dos, actualización obligatoria, bienvenida u home.
+- **Navegación:** `navigation-compose` con dos grafos, uno sin sesión (bienvenida → registro) y otro con sesión (home, "Ingresá el código"). Al iniciar o cerrar sesión se cambia de grafo, así "volver" nunca cruza de uno al otro. Recién registrado (`SessionState.LoggedIn.promptEmailVerification`), el grafo con sesión arranca en "Ingresá el código"; "Hacerlo después" va al home, que muestra el banner hasta verificar.
+- **Registro (AUTH-R1, NF1):** nombre, email, contraseña y aceptación de términos en una sola pantalla; la app valida lo mismo que el backend antes de enviar. Se envía la versión de términos de `app-config`; si el backend responde `AUTH_TERMS_OUTDATED`, la app vuelve a pedir `app-config` y desmarca la aceptación.
+- **Código (AUTH-R2):** 6 dígitos, se envía solo al completar el sexto. "Reenviar código" queda bloqueado 60 s después de cada reenvío (o lo que diga `Retry-After`).
 - **Pantallas de esta fase:**
   - Splash (resuelve `SessionState` y consulta `/app-config`)
   - Bienvenida (R0)
@@ -262,6 +270,9 @@ En una sola transacción: `status = DELETED`, email reemplazado por `deleted+<id
 ## Admin web
 
 - React + TypeScript con Vite, React Router y TanStack Query. Habla solo con el BFF (`/bff/*`).
+- **Navegación:** `navigation-compose` con dos grafos, uno sin sesión (bienvenida → registro) y otro con sesión (home, "Ingresá el código"). Al iniciar o cerrar sesión se cambia de grafo, así "volver" nunca cruza de uno al otro. Recién registrado (`SessionState.LoggedIn.promptEmailVerification`), el grafo con sesión arranca en "Ingresá el código"; "Hacerlo después" va al home, que muestra el banner hasta verificar.
+- **Registro (AUTH-R1, NF1):** nombre, email, contraseña y aceptación de términos en una sola pantalla; la app valida lo mismo que el backend antes de enviar. Se envía la versión de términos de `app-config`; si el backend responde `AUTH_TERMS_OUTDATED`, la app vuelve a pedir `app-config` y desmarca la aceptación.
+- **Código (AUTH-R2):** 6 dígitos, se envía solo al completar el sexto. "Reenviar código" queda bloqueado 60 s después de cada reenvío (o lo que diga `Retry-After`).
 - **Pantallas de esta fase:** Login, Cambio de contraseña obligatorio (R22), layout protegido con el nombre y rol del staff y botón "Cerrar sesión".
 
 ## Decisiones
