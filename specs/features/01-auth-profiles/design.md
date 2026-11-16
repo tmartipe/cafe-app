@@ -38,8 +38,10 @@ create table device_session (           -- una por dispositivo mobile o por logi
   member_secret_enc   bytea,                      -- cifrado (solo MOBILE + CUSTOMER)
   created_at          timestamptz not null,
   last_used_at        timestamptz not null,
-  expires_at          timestamptz not null,       -- vencimiento absoluto (30 días mobile, 7 días staff)
-  revoked_at          timestamptz
+  expires_at          timestamptz not null,       -- mobile: 30 días desde el último refresh; staff: 7 días fijos
+  revoked_at          timestamptz,
+  revoked_reason      text,                       -- ROTATED | REUSE_DETECTED | REPLACED | LOGOUT
+  replaced_by         uuid references device_session  -- sesión creada al rotar (gracia del refresh)
 );
 -- AUTH-R25: una sesión activa por usuario e instalación
 create unique index on device_session (user_id, installation_id) where revoked_at is null and installation_id is not null;
@@ -155,10 +157,15 @@ Los tokens de staff no llevan `member_secret`. El JWT incluye el claim `role`, y
 ## Flujos
 
 ### Registro con email y verificación
-1. `POST /auth/register` crea `app_user` + `profile`, guarda `terms_accepted_at`, genera el código `VERIFY_EMAIL`, publica `UserRegistered` y devuelve la sesión.
-2. Un listener envía el email con el código vía `MailSender` (SMTP; Mailpit en local), fuera de la transacción.
+1. `POST /auth/register` crea `app_user` + `profile` (email en minúsculas, contraseña con Argon2id), guarda `terms_version` y `terms_accepted_at`, publica `UserRegistered` y devuelve la sesión (`201`).
+2. Un listener de `UserRegistered` (`@ApplicationModuleListener`: después del commit, en otro hilo) genera el código `VERIFY_EMAIL` y lo envía por email vía `JavaMailSender` (SMTP; Mailpit en local). El evento solo lleva el `userId`: el código no viaja en el evento porque los eventos quedan guardados en el registro de publicaciones de Spring Modulith (`event_publication`), que reintenta los que fallaron al reiniciar.
 3. La app muestra la pantalla "Ingresá el código" con opción de "Hacerlo después". El home muestra un banner hasta que se verifica.
 4. `POST /auth/verify-email` valida el código, marca `email_verified` y publica `EmailVerified`.
+5. `POST /auth/verify-email/resend` emite un código nuevo (el anterior queda invalidado) con un límite de 1 por minuto por usuario.
+
+**Códigos de 6 dígitos** (`VerificationCodeService`, compartido con la recuperación de contraseña): `SecureRandom`, se guarda `HMAC-SHA256(CODE_PEPPER, userId:propósito:código)`. Si no hay código vigente o venció → `AUTH_CODE_EXPIRED`; el quinto fallo y los siguientes → `AUTH_CODE_ATTEMPTS_EXCEEDED`; si no coincide → `AUTH_CODE_INVALID`. Los intentos fallidos se guardan aunque la respuesta sea un error.
+
+**Guard de email verificado:** `EmailVerificationService.requireVerified(userId)` responde `403 AUTH_EMAIL_NOT_VERIFIED`. Lo llaman los services de canje, cupones y créditos antes de tocar saldos (un método de service y no una anotación, para respetar las capas).
 
 ### Recuperación de contraseña
 ```
@@ -192,7 +199,13 @@ refresh(rt):
   if s.revoked_at != null → revocar todas las sesiones con s.token_family → 401   (R6)
   marcar s revocada; crear sesión nueva con la misma token_family y el mismo member_secret
 ```
-Para tolerar dos requests concurrentes con el mismo refresh token, se acepta el token recién rotado durante 10 segundos.
+Cada refresh token es una fila de `device_session`: rotar marca la fila `ROTATED`, guarda en `replaced_by` la fila nueva y conserva `token_family` y `member_secret_enc`. La búsqueda por hash toma un lock de fila (`FOR UPDATE`), así dos refresh simultáneos con el mismo token se ordenan.
+
+**Gracia de 10 segundos:** si llega un token rotado hace menos de 10 s y la sesión que lo reemplazó sigue activa, se trata como un reintento del cliente que no recibió la respuesta: se rota esa sesión sucesora y se devuelve un par nuevo, sin revocar la familia. Pasada la gracia, es reutilización (R6).
+
+**Vencimiento:** en mobile cada refresh extiende la sesión 30 días (un socio activo no vuelve a iniciar sesión); en staff el vencimiento de 7 días es fijo para toda la familia.
+
+**Access token:** JWT RS256 con `iss = mana-backend`, `aud = mana-mobile`, `sub` = id del usuario, `sid` = sesión y `role`. El resto de `/api/mobile/v1/**` (salvo los endpoints con `security: []`) exige un access token válido.
 
 ### Bootstrap del primer ADMIN (R20)
 `ApplicationRunner` en el módulo `identity`, dentro de una transacción con `pg_advisory_xact_lock` para que dos instancias no lo creen dos veces. Crea el usuario con `role = ADMIN`, `email_verified = true` y `must_change_password = true`, y escribe en el log solo el email.
@@ -225,7 +238,7 @@ En una sola transacción: `status = DELETED`, email reemplazado por `deleted+<id
 |---|---|
 | `JWT_SIGNING_KEY` | Clave privada RS256 (PEM). En el perfil `local`, si falta, se genera una al arrancar. |
 | `CODE_PEPPER` | Secreto para el HMAC de los códigos de 6 dígitos |
-| `MEMBER_SECRET_ENCRYPTION_KEY` | Clave AES-256 para cifrar `member_secret` |
+| `MEMBER_SECRET_ENCRYPTION_KEY` | Clave AES-256-GCM (32 bytes en Base64) para cifrar `member_secret`. El perfil `local` trae una fija de desarrollo. |
 | `GOOGLE_OAUTH_CLIENT_IDS` | Client IDs aceptados como `aud` (Web, iOS), separados por coma |
 | `BOOTSTRAP_ADMIN_EMAIL` / `BOOTSTRAP_ADMIN_PASSWORD` / `BOOTSTRAP_ADMIN_NAME` | Primer ADMIN (R20) |
 | `BFF_API_KEY` | Secreto compartido backend ↔ BFF (R26). El BFF lo lee con el mismo nombre. |
@@ -236,9 +249,16 @@ En una sola transacción: `status = DELETED`, email reemplazado por `deleted+<id
 
 - **Identificadores:** `applicationId` / bundle ID `mana.mobile.app` (dev: `mana.mobile.app.dev`), paquete Kotlin `mana.mobile.app`. Ver `architecture.md` §8.
 - **Flavors:** `dev` (apunta al backend local: `http://10.0.2.2:8080` en emulador; HTTP en claro permitido solo en debug vía `network_security_config.xml`) y `prod`.
-- **Almacenamiento seguro** (`expect/actual SecureStore`): EncryptedSharedPreferences/Keystore en Android y Keychain en iOS (`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`).
-- **Ktor**: plugin `Auth` con `bearer { refreshTokens { … } }` y un mutex para que un solo refresh esté en vuelo a la vez. Un `401` después del refresh cierra la sesión.
-- **Estado de sesión**: `SessionRepository` expone `StateFlow<SessionState>` (`Unknown | LoggedOut | LoggedIn(user)`), y la navegación raíz reacciona a ese estado.
+- **Almacenamiento seguro** (interfaz `SecureStore` con una implementación por plataforma, inyectada con `platformModule()`):
+  - Android: AES-256-GCM con una clave de Android Keystore y el resultado en SharedPreferences privadas. No se usa EncryptedSharedPreferences porque `androidx.security:security-crypto` está deprecado. La clave no viaja en backups (además `allowBackup="false"`), así que un valor que no se puede descifrar se descarta.
+  - iOS: Keychain, `kSecClassGenericPassword` con `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`.
+  - La sesión (tokens, `memberSecret`, datos del socio) se guarda como un único valor JSON, así nunca queda a medio escribir. El `installationId` es un UUID v4 que se genera la primera vez.
+- **Ktor**: dos clientes. El público (sin token) sirve para `app-config`, login, registro y refresh. El autenticado usa el plugin `Auth` con `bearer { refreshTokens { … } }`. `SessionRepository.refresh` tiene un mutex y recibe el refresh token del request que falló: si otro request ya renovó, devuelve el par nuevo sin llamar al backend.
+- **Resultado del refresh**: un `401`/`400` del refresh cierra la sesión y la app vuelve a la bienvenida. Un error de red o `5xx` conserva la sesión y el request falla.
+- **Estado de sesión**: `SessionRepository` expone `StateFlow<SessionState>` (`Unknown | LoggedOut | LoggedIn(user)`). `RootViewModel` lo combina con `app-config`: splash hasta resolver los dos, actualización obligatoria, bienvenida u home.
+- **Navegación:** `navigation-compose` con dos grafos, uno sin sesión (bienvenida → registro) y otro con sesión (home, "Ingresá el código"). Al iniciar o cerrar sesión se cambia de grafo, así "volver" nunca cruza de uno al otro. Recién registrado (`SessionState.LoggedIn.promptEmailVerification`), el grafo con sesión arranca en "Ingresá el código"; "Hacerlo después" va al home, que muestra el banner hasta verificar.
+- **Registro (AUTH-R1, NF1):** nombre, email, contraseña y aceptación de términos en una sola pantalla; la app valida lo mismo que el backend antes de enviar. Se envía la versión de términos de `app-config`; si el backend responde `AUTH_TERMS_OUTDATED`, la app vuelve a pedir `app-config` y desmarca la aceptación.
+- **Código (AUTH-R2):** 6 dígitos, se envía solo al completar el sexto. "Reenviar código" queda bloqueado 60 s después de cada reenvío (o lo que diga `Retry-After`).
 - **Pantallas de esta fase:**
   - Splash (resuelve `SessionState` y consulta `/app-config`)
   - Bienvenida (R0)
@@ -250,6 +270,9 @@ En una sola transacción: `status = DELETED`, email reemplazado por `deleted+<id
 ## Admin web
 
 - React + TypeScript con Vite, React Router y TanStack Query. Habla solo con el BFF (`/bff/*`).
+- **Navegación:** `navigation-compose` con dos grafos, uno sin sesión (bienvenida → registro) y otro con sesión (home, "Ingresá el código"). Al iniciar o cerrar sesión se cambia de grafo, así "volver" nunca cruza de uno al otro. Recién registrado (`SessionState.LoggedIn.promptEmailVerification`), el grafo con sesión arranca en "Ingresá el código"; "Hacerlo después" va al home, que muestra el banner hasta verificar.
+- **Registro (AUTH-R1, NF1):** nombre, email, contraseña y aceptación de términos en una sola pantalla; la app valida lo mismo que el backend antes de enviar. Se envía la versión de términos de `app-config`; si el backend responde `AUTH_TERMS_OUTDATED`, la app vuelve a pedir `app-config` y desmarca la aceptación.
+- **Código (AUTH-R2):** 6 dígitos, se envía solo al completar el sexto. "Reenviar código" queda bloqueado 60 s después de cada reenvío (o lo que diga `Retry-After`).
 - **Pantallas de esta fase:** Login, Cambio de contraseña obligatorio (R22), layout protegido con el nombre y rol del staff y botón "Cerrar sesión".
 
 ## Decisiones

@@ -33,6 +33,9 @@ DerivedData/
 *.xcuserstate
 
 # --- Node ---
+# Tipos generados desde api/*.yaml en cada npm install (SCRUM-23)
+admin-bff/src/generated/
+admin-web/src/generated/
 node_modules/
 dist/
 coverage/

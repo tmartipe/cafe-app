@@ -1,0 +1,4 @@
+# Se suma al application.yml principal solo en los tests (classpath:/config tiene prioridad).
+mana:
+  auth:
+    dev-keys: true   # genera la clave JWT y la de member_secret al arrancar

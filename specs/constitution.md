@@ -6,7 +6,7 @@ Principios que aplican a todas las features. Si un spec de feature contradice es
 
 | Capa | Tecnología |
 |---|---|
-| Backend | Java 21, Spring Boot 4.1.x (Spring Framework 7), Spring Security 7 (resource server JWT), Spring Data JPA + Hibernate 7, Spring Modulith 2.1.x, Jackson 3 |
+| Backend | Java 21, Spring Boot 4.1.x (Spring Framework 7), Spring Security 7 (resource server JWT), Spring Data JPA + Hibernate 7, Jackson 3. Spring Modulith 2.1.x **solo** para el registro de eventos de dominio. ArchUnit para verificar las capas |
 | Base de datos | PostgreSQL 16, migraciones con Flyway |
 | Mobile | Kotlin Multiplatform + Compose Multiplatform 1.12 (Android e iOS); Kotlin 2.4, Android Gradle Plugin 9.3, Gradle 9.5 |
 | Mobile: librerías | Ktor Client, kotlinx.serialization, Koin, Room KMP (se agrega con la primera feature que persiste datos), Navigation Compose, kotlinx-datetime |
@@ -52,7 +52,8 @@ Cada criterio de aceptación tiene al menos un test que lo referencia por ID, po
 
 ## 3. Convenciones de código
 
-- **Backend**: un módulo de Spring Modulith por feature (`identity`, `profile`, `loyalty`, `credits`, `coupons`, `events`, `tournaments`, `notifications`). Los módulos se comunican por eventos de dominio (`ApplicationEventPublisher` + `@ApplicationModuleListener`), no por acceso directo a repositorios ajenos.
+- **Backend**: paquetes **por capas** bajo `mana.backend`: `controller`, `service`, `repository`, `model`, `dto`, `config`, `exception`, `security` y `common` (detalle en `backend/README.md`). Las dependencias van `controller → service → repository`, nunca al revés, y un controller no usa repositories; `ArchitectureTest` (ArchUnit) lo verifica en cada build. Si una capa crece, se agrupa por dominio dentro de ella (`service/loyalty/`).
+- **Dominios y eventos**: los dominios funcionales de `architecture.md` §6 (identity, loyalty, credits…) son agrupaciones lógicas, no paquetes. Un service de un dominio no usa repositories de otro: llama a su service. Las reacciones que no deben bloquear la operación (notificaciones, cupones automáticos) se hacen con eventos de dominio (`ApplicationEventPublisher` + listener transaccional), con el registro de publicaciones de Spring Modulith para no perder eventos.
 - **Mobile**: arquitectura por capas en `shared/` (`domain`, `data`, `presentation`, `ui`) y entradas por plataforma en `androidApp/` e `iosApp/`. Usa ViewModel + `StateFlow` con estado inmutable de pantalla. El código específico de plataforma va en `expect/actual`, en el mínimo posible.
 - **Spring Boot 4**: usar Jackson 3 (paquetes `tools.jackson.*`), no el módulo deprecado de compatibilidad con Jackson 2. Los tests web usan `MockMvc` o `RestTestClient`.
 - **Errores**: siempre RFC 9457 (Problem Details), con un `code` estable legible por máquina (ej. `POINTS_INSUFFICIENT`).
