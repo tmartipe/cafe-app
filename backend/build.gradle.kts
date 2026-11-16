@@ -18,9 +18,9 @@ repositories {
     mavenCentral()
 }
 
-val archunitVersion = "1.4.1"
-val springModulithVersion = "2.1.1"
-val bouncyCastleVersion = "1.81"
+val archunitVersion = "1.5.1"
+val springModulithVersion = "2.1.2"
+val bouncyCastleVersion = "1.87"
 
 dependencies {
     // BOM: versiones gestionadas por Spring Boot (sin el plugin dependency-management).
