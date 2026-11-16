@@ -31,11 +31,16 @@ class RootViewModel(
 
     init {
         viewModelScope.launch { session.restore() }
-        viewModelScope.launch {
-            val remote = api.fetch().getOrNull()
-            decision.value = StartupDecision.from(appConfig.appVersion, remote)
-        }
+        viewModelScope.launch { decision.value = fetchDecision() }
     }
+
+    /** Vuelve a pedir `app-config`, por ejemplo si el backend dice que los términos cambiaron (AUTH-R1). */
+    fun reloadConfig() {
+        viewModelScope.launch { decision.value = fetchDecision() }
+    }
+
+    private suspend fun fetchDecision(): StartupDecision =
+        StartupDecision.from(appConfig.appVersion, api.fetch().getOrNull())
 
     /** Botón "Cerrar sesión" del home provisorio. */
     fun signOut() {

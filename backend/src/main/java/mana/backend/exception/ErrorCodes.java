@@ -19,6 +19,13 @@ public final class ErrorCodes {
 
     // Autenticación (design.md 01, Errores)
     public static final String AUTH_REFRESH_INVALID = "AUTH_REFRESH_INVALID";
+    public static final String AUTH_EMAIL_TAKEN = "AUTH_EMAIL_TAKEN";
+    public static final String AUTH_TERMS_OUTDATED = "AUTH_TERMS_OUTDATED";
+    public static final String AUTH_EMAIL_ALREADY_VERIFIED = "AUTH_EMAIL_ALREADY_VERIFIED";
+    public static final String AUTH_EMAIL_NOT_VERIFIED = "AUTH_EMAIL_NOT_VERIFIED";
+    public static final String AUTH_CODE_INVALID = "AUTH_CODE_INVALID";
+    public static final String AUTH_CODE_EXPIRED = "AUTH_CODE_EXPIRED";
+    public static final String AUTH_CODE_ATTEMPTS_EXCEEDED = "AUTH_CODE_ATTEMPTS_EXCEEDED";
 
     /** Motivos de {@link FieldErrorView#code()} (contrato: {@code FieldError.code}). */
     public static final String FIELD_REQUIRED = "REQUIRED";

@@ -11,6 +11,12 @@ spring:
           time_zone: UTC          # constitution P5
   flyway:
     locations: classpath:db/migration
+  modulith:
+    events:
+      jdbc:
+        schema-initialization:
+          enabled: true           # tabla event_publication de Spring Modulith (eventos de dominio)
+      republish-outstanding-events-on-restart: true
   messages:
     basename: messages
     fallback-to-system-locale: false
@@ -45,7 +51,13 @@ mana:
     refresh-reuse-grace: PT10S      # reintento con el token recién rotado (design.md, Refresh)
     jwt-signing-key: ${JWT_SIGNING_KEY:}                     # RSA privada, PEM PKCS#8
     member-secret-key: ${MEMBER_SECRET_ENCRYPTION_KEY:}      # AES-256, 32 bytes en Base64
+    code-pepper: ${CODE_PEPPER:}                             # HMAC de los códigos de 6 dígitos
+    verification-code-ttl: PT30M    # AUTH-R2
     dev-keys: false                 # true solo en local y tests: genera las claves que falten
+
+  # Emails transaccionales (código de verificación). El SMTP se configura con SPRING_MAIL_HOST/PORT/...
+  mail:
+    from: ${MAIL_FROM:Maná App <no-reply@mana.example>}
 
   # Configuración remota de la app (GET /api/mobile/v1/app-config, SCRUM-27).
   app-config:
