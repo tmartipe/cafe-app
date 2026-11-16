@@ -18,13 +18,21 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import kotlinx.coroutines.launch
+import mana.mobile.app.data.auth.rememberGoogleSignIn
 import mana.mobile.app.presentation.register.RegisterViewModel
 import mana.mobile.app.presentation.root.RootUiState
 import mana.mobile.app.presentation.root.RootViewModel
 import mana.mobile.app.presentation.root.WelcomeOptions
 import mana.mobile.app.presentation.verify.VerifyEmailViewModel
+import mana.mobile.app.presentation.welcome.GoogleLoginMessage
+import mana.mobile.app.presentation.welcome.GoogleLoginViewModel
 import mana.mobile.app.resources.Res
+import mana.mobile.app.resources.account_disabled
 import mana.mobile.app.resources.coming_soon
+import mana.mobile.app.resources.error_network
+import mana.mobile.app.resources.google_no_accounts
+import mana.mobile.app.resources.google_rejected
+import mana.mobile.app.resources.register_terms_outdated
 import mana.mobile.app.resources.verify_done
 import mana.mobile.app.ui.home.ProvisionalHomeScreen
 import mana.mobile.app.ui.register.RegisterActions
@@ -36,7 +44,9 @@ import mana.mobile.app.ui.verify.VerifyEmailActions
 import mana.mobile.app.ui.verify.VerifyEmailScreen
 import mana.mobile.app.ui.welcome.WelcomeActions
 import mana.mobile.app.ui.welcome.WelcomeScreen
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
 /** Rutas de navegación. */
@@ -92,14 +102,25 @@ private fun LoggedOutNavigation(root: RootViewModel, showMessage: (suspend () ->
     val comingSoon: () -> Unit = remember(showMessage) { { showMessage { getString(Res.string.coming_soon) } } }
     NavHost(nav, startDestination = Routes.WELCOME, modifier = modifier) {
         composable(Routes.WELCOME) {
+            val googleViewModel: GoogleLoginViewModel = koinViewModel()
+            val googleState by googleViewModel.state.collectAsStateWithLifecycle()
+            val google = rememberGoogleSignIn(koinInject<AppConfig>().googleWebClientId)
+            val options = root.welcomeOptions()
+            LaunchedEffect(googleState.message) {
+                googleState.message?.let { message ->
+                    showMessage { getString(message.text()) }
+                    googleViewModel.messageShown()
+                }
+            }
             WelcomeScreen(
-                options = root.welcomeOptions(),
+                options = options.copy(showGoogle = options.showGoogle && google.isAvailable),
                 actions = WelcomeActions(
-                    onGoogle = comingSoon,
+                    onGoogle = { googleViewModel.signIn(google, options.termsVersion, onTermsOutdated = root::reloadConfig) },
                     onApple = comingSoon,
                     onRegister = { nav.navigate(Routes.REGISTER) },
                     onLogin = comingSoon,
                 ),
+                googleInProgress = googleState.inProgress,
             )
         }
         composable(Routes.REGISTER) {
@@ -169,6 +190,14 @@ private fun NavHostController.goHome() {
     if (!popBackStack(Routes.HOME, inclusive = false)) {
         navigate(Routes.HOME) { popUpTo(Routes.VERIFY_EMAIL) { inclusive = true } }
     }
+}
+
+private fun GoogleLoginMessage.text(): StringResource = when (this) {
+    GoogleLoginMessage.NO_ACCOUNTS -> Res.string.google_no_accounts
+    GoogleLoginMessage.TERMS_OUTDATED -> Res.string.register_terms_outdated
+    GoogleLoginMessage.REJECTED -> Res.string.google_rejected
+    GoogleLoginMessage.ACCOUNT_DISABLED -> Res.string.account_disabled
+    GoogleLoginMessage.FAILED -> Res.string.error_network
 }
 
 /** Opciones de bienvenida vigentes; se actualizan si se vuelve a pedir `app-config`. */

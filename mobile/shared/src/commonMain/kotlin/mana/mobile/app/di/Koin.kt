@@ -13,6 +13,7 @@ import mana.mobile.app.data.session.SessionRepository
 import mana.mobile.app.presentation.register.RegisterViewModel
 import mana.mobile.app.presentation.root.RootViewModel
 import mana.mobile.app.presentation.verify.VerifyEmailViewModel
+import mana.mobile.app.presentation.welcome.GoogleLoginViewModel
 import org.koin.core.context.startKoin
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModelOf
@@ -58,4 +59,5 @@ internal val authModule = module {
     single { AuthRepository(get(), get(), get(), get(), get()) }
     viewModelOf(::RegisterViewModel)
     viewModelOf(::VerifyEmailViewModel)
+    viewModelOf(::GoogleLoginViewModel)
 }

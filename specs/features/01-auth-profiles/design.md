@@ -190,6 +190,15 @@ reset(resetToken, newPassword):
    - **verificada** → vincula el proveedor;
    - **sin verificar** → vincula, marca `email_verified = true`, pone `password_hash = null` y revoca sus sesiones (R3, protección contra el registro previo malicioso);
    - **no existe** → crea la cuenta (`email_verified = true`, nombre del token).
+5. Exige la versión vigente de los términos (`422 AUTH_TERMS_OUTDATED`) y la guarda. Una cuenta `DISABLED` o `DELETED` → `403 AUTH_ACCOUNT_DISABLED`.
+
+**Detalles de implementación (SCRUM-47, SCRUM-48):**
+- El backend acepta `iss` `accounts.google.com` o `https://accounts.google.com` y exige `email_verified = true` en el token. El nonce es el valor en claro que generó la app (64 caracteres hexadecimales, `Uuid.random()`), comparado en tiempo constante.
+- Al reclamar una cuenta sin verificar también se invalidan sus códigos pendientes. Las sesiones se revocan con el motivo `ACCOUNT_CLAIMED` (migración V4).
+- `GoogleIdTokenVerifier` no es un `JwtDecoder` de Spring, para no chocar con el del resource server. Los tests usan tokens firmados con una clave propia.
+- Android: `GetSignInWithGoogleOption` (botón explícito, siempre muestra el selector) con el Web client ID de `mobile/local.properties` (`google.webClientId`). Sin ese valor la app oculta el botón. No hace falta el plugin `google-services` ni `google-services.json` hasta que lleguen las notificaciones push.
+- iOS: pendiente (SCRUM-49); `rememberGoogleSignIn` devuelve "no disponible" y el botón no se muestra.
+- Pasos de consola: `docs/google-oauth.md`.
 
 ### Refresh con detección de reutilización
 ```

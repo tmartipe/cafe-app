@@ -53,6 +53,9 @@ mana:
     member-secret-key: ${MEMBER_SECRET_ENCRYPTION_KEY:}      # AES-256, 32 bytes en Base64
     code-pepper: ${CODE_PEPPER:}                             # HMAC de los códigos de 6 dígitos
     verification-code-ttl: PT30M    # AUTH-R2
+    google:                         # AUTH-R3 (SCRUM-47)
+      client-ids: ${GOOGLE_OAUTH_CLIENT_IDS:}                # Web + iOS, separados por coma
+      jwk-set-uri: https://www.googleapis.com/oauth2/v3/certs
     dev-keys: false                 # true solo en local y tests: genera las claves que falten
 
   # Emails transaccionales (código de verificación). El SMTP se configura con SPRING_MAIL_HOST/PORT/...

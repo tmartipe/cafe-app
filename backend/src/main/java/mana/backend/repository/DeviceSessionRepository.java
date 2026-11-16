@@ -70,6 +70,14 @@ public class DeviceSessionRepository {
                 """, utc(now), reason.name(), tokenFamily);
     }
 
+    /** Revoca todas las sesiones activas del usuario. Devuelve cuántas revocó. */
+    public int revokeAllForUser(UUID userId, RevocationReason reason, Instant now) {
+        return jdbc.update("""
+                UPDATE device_session SET revoked_at = ?, revoked_reason = ?
+                WHERE user_id = ? AND revoked_at IS NULL
+                """, utc(now), reason.name(), userId);
+    }
+
     /** AUTH-R25: revoca la sesión activa del usuario en esa instalación, si hay una. */
     public int revokeActiveForInstallation(UUID userId, UUID installationId, Instant now) {
         return jdbc.update("""

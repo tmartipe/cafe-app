@@ -1,7 +1,20 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.androidApplication)
     alias(libs.plugins.composeCompiler)
     // AGP 9 trae Kotlin integrado: no aplicar org.jetbrains.kotlin.android.
+}
+
+/**
+ * Web client ID de Google (no es secreto): `google.webClientId` en `mobile/local.properties` o la variable
+ * `GOOGLE_WEB_CLIENT_ID`. Sin él, la app oculta "Continuar con Google". Ver docs/google-oauth.md.
+ */
+val googleWebClientId: String = run {
+    val local = Properties().apply {
+        rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+    }
+    local.getProperty("google.webClientId") ?: System.getenv("GOOGLE_WEB_CLIENT_ID") ?: ""
 }
 
 android {
@@ -15,6 +28,7 @@ android {
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = 1
         versionName = "0.1.0"
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
     }
 
     buildFeatures {
