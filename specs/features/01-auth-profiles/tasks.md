@@ -33,7 +33,7 @@
 ## Fase 1 · Autenticación de socios — epic SCRUM-6
 
 ### Bienvenida y sesión persistente — SCRUM-28
-- [ ] Backend: migraciones de identity y tokens con rotación → R5, R6, R25 · SCRUM-36
+- [x] Backend: migraciones de identity y tokens con rotación → R5, R6, R25 · SCRUM-36
 - [x] Mobile: `SecureStore` expect/actual (incluye `installationId`) → R5, R25 · SCRUM-37
 - [x] Mobile: cliente Ktor con refresh y `SessionRepository` → R6 · SCRUM-38
 - [x] Mobile: splash, bienvenida y home provisorio → R0 · SCRUM-39
