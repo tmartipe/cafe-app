@@ -18,7 +18,8 @@ import org.springframework.security.web.SecurityFilterChain;
 class SecurityConfig {
 
     /** Endpoints mobile que no requieren token (contrato: {@code security: []}). */
-    static final String[] PUBLIC_MOBILE_ENDPOINTS = {"/api/mobile/v1/app-config", "/api/mobile/v1/auth/refresh"};
+    static final String[] PUBLIC_MOBILE_ENDPOINTS = {
+        "/api/mobile/v1/app-config", "/api/mobile/v1/auth/register", "/api/mobile/v1/auth/refresh"};
 
     @Bean
     SecurityFilterChain defaultSecurityFilterChain(HttpSecurity http, ProblemSecurityHandlers problemHandlers)

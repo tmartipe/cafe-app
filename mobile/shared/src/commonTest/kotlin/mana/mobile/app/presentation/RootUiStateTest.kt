@@ -51,14 +51,21 @@ class RootUiStateTest {
         val ios = RootUiState.from(continueWith(config(google = false, apple = true)), SessionState.LoggedOut, Platform.IOS)
 
         assertEquals(
-            RootUiState.Welcome(WelcomeOptions(true, false, "https://mana.example/terminos", "https://mana.example/privacidad")),
+            RootUiState.Welcome(WelcomeOptions(true, false, "https://mana.example/terminos", "https://mana.example/privacidad", "2026-11")),
             android,
             "Apple solo en iOS",
         )
         assertEquals(
-            RootUiState.Welcome(WelcomeOptions(false, true, "https://mana.example/terminos", "https://mana.example/privacidad")),
+            RootUiState.Welcome(WelcomeOptions(false, true, "https://mana.example/terminos", "https://mana.example/privacidad", "2026-11")),
             ios,
         )
+    }
+
+    @Test
+    fun justRegisteredAsksForTheCodeFirst() {
+        val state = RootUiState.from(continueWith(null), SessionState.LoggedIn(user, promptEmailVerification = true), Platform.ANDROID)
+
+        assertEquals(RootUiState.Home(user, promptEmailVerification = true), state)
     }
 
     @Test

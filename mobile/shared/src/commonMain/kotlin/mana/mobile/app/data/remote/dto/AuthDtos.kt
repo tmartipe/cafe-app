@@ -46,3 +46,21 @@ data class AuthSessionDto(
 ) {
     override fun toString() = "AuthSessionDto(user=${user.id}, isNewAccount=$isNewAccount)"
 }
+
+/** `RegisterRequest` de `api/openapi-mobile.yaml` (AUTH-R1). */
+@Serializable
+data class RegisterRequestDto(
+    val email: String,
+    val password: String,
+    val firstName: String,
+    val acceptedTermsVersion: String,
+    val device: DeviceDto,
+) {
+    override fun toString() = "RegisterRequestDto(terms=$acceptedTermsVersion)" // AUTH-NF3
+}
+
+/** `VerifyEmailRequest` de `api/openapi-mobile.yaml` (AUTH-R2). */
+@Serializable
+data class VerifyEmailRequestDto(val code: String) {
+    override fun toString() = "VerifyEmailRequestDto(******)"
+}
