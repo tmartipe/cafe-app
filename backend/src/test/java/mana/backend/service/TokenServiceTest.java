@@ -18,32 +18,21 @@ import mana.backend.model.IssuedTokens;
 import mana.backend.model.UserRole;
 import mana.backend.security.MemberSecretCipher;
 import mana.backend.support.MutableClock;
+import mana.backend.support.MutableClockConfig;
 import mana.backend.support.TestUsers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
-import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 
 @SpringBootTest
-@Import({TestcontainersConfiguration.class, TokenServiceTest.ClockConfig.class})
+@Import({TestcontainersConfiguration.class, MutableClockConfig.class})
 class TokenServiceTest {
-
-    @TestConfiguration(proxyBeanMethods = false)
-    static class ClockConfig {
-        @Bean
-        @Primary
-        MutableClock testClock() {
-            return new MutableClock(Instant.now());
-        }
-    }
 
     @Autowired TokenService tokens;
     @Autowired JwtDecoder jwtDecoder;
