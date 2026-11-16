@@ -4,6 +4,11 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import mana.mobile.app.data.remote.dto.AppConfigDto
+import mana.mobile.app.data.remote.dto.AuthSessionDto
+import mana.mobile.app.data.remote.dto.DeviceDto
+import mana.mobile.app.data.remote.dto.MemberSummaryDto
+import mana.mobile.app.data.remote.dto.RefreshTokenRequestDto
+import mana.mobile.app.data.remote.dto.TokenPairDto
 import mana.mobile.app.data.remote.dto.FeaturesDto
 import mana.mobile.app.data.remote.dto.FieldErrorDto
 import mana.mobile.app.data.remote.dto.ProblemDto
@@ -37,6 +42,53 @@ class ContractDtoTest {
         )
 
         Contract.assertConforms(AppConfigDto.serializer(), dto, Contract.MOBILE, "AppConfig")
+    }
+
+    // ---------------------------------------------------------------- sesión y tokens (SCRUM-38)
+
+    @Test
+    fun tokenPairExampleDecodes() {
+        val example = Contract.doc(Contract.COMMON).at("/components/schemas/TokenPair/examples/0")
+
+        val dto = Contract.decode(TokenPairDto.serializer(), example)
+
+        assertEquals("Bearer", dto.tokenType)
+        assertEquals(900, dto.expiresIn)
+    }
+
+    @Test
+    fun tokenPairConformsToSchema() {
+        Contract.assertConforms(TokenPairDto.serializer(), TokenPairDto("eyJ.a.b", "rt_1", "Bearer", 900), Contract.COMMON, "TokenPair")
+    }
+
+    @Test
+    fun refreshRequestExampleDecodesAndConforms() {
+        val dto = Contract.decode(RefreshTokenRequestDto.serializer(), Contract.requestExample(Contract.MOBILE, "refreshTokens"))
+
+        Contract.assertConforms(RefreshTokenRequestDto.serializer(), dto, Contract.COMMON, "RefreshTokenRequest")
+    }
+
+    @Test
+    fun deviceFromLoginExampleDecodesAndConforms() {
+        val example = Contract.requestExample(Contract.MOBILE, "login").get("device")
+
+        val dto = Contract.decode(DeviceDto.serializer(), example)
+
+        assertEquals("android", dto.platform)
+        Contract.assertConforms(DeviceDto.serializer(), dto, Contract.MOBILE, "Device")
+        Contract.assertConforms(DeviceDto.serializer(), dto.copy(model = "Pixel 8"), Contract.MOBILE, "Device")
+    }
+
+    @Test
+    fun authSessionConformsToSchema() {
+        val session = AuthSessionDto(
+            tokens = TokenPairDto("eyJ.a.b", "rt_1", "Bearer", 900),
+            memberSecret = "A".repeat(52),
+            isNewAccount = true,
+            user = MemberSummaryDto("0193a6d2-7c4e-7b1a-9f00-3c2d1e0f4a5b", 10234, "Ana", emailVerified = false),
+        )
+
+        Contract.assertConforms(AuthSessionDto.serializer(), session, Contract.MOBILE, "AuthSession")
     }
 
     // ---------------------------------------------------------------- errores (Problem)

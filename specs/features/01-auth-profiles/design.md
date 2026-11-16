@@ -244,9 +244,13 @@ En una sola transacción: `status = DELETED`, email reemplazado por `deleted+<id
 
 - **Identificadores:** `applicationId` / bundle ID `mana.mobile.app` (dev: `mana.mobile.app.dev`), paquete Kotlin `mana.mobile.app`. Ver `architecture.md` §8.
 - **Flavors:** `dev` (apunta al backend local: `http://10.0.2.2:8080` en emulador; HTTP en claro permitido solo en debug vía `network_security_config.xml`) y `prod`.
-- **Almacenamiento seguro** (`expect/actual SecureStore`): EncryptedSharedPreferences/Keystore en Android y Keychain en iOS (`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`).
-- **Ktor**: plugin `Auth` con `bearer { refreshTokens { … } }` y un mutex para que un solo refresh esté en vuelo a la vez. Un `401` después del refresh cierra la sesión.
-- **Estado de sesión**: `SessionRepository` expone `StateFlow<SessionState>` (`Unknown | LoggedOut | LoggedIn(user)`), y la navegación raíz reacciona a ese estado.
+- **Almacenamiento seguro** (interfaz `SecureStore` con una implementación por plataforma, inyectada con `platformModule()`):
+  - Android: AES-256-GCM con una clave de Android Keystore y el resultado en SharedPreferences privadas. No se usa EncryptedSharedPreferences porque `androidx.security:security-crypto` está deprecado. La clave no viaja en backups (además `allowBackup="false"`), así que un valor que no se puede descifrar se descarta.
+  - iOS: Keychain, `kSecClassGenericPassword` con `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`.
+  - La sesión (tokens, `memberSecret`, datos del socio) se guarda como un único valor JSON, así nunca queda a medio escribir. El `installationId` es un UUID v4 que se genera la primera vez.
+- **Ktor**: dos clientes. El público (sin token) sirve para `app-config`, login, registro y refresh. El autenticado usa el plugin `Auth` con `bearer { refreshTokens { … } }`. `SessionRepository.refresh` tiene un mutex y recibe el refresh token del request que falló: si otro request ya renovó, devuelve el par nuevo sin llamar al backend.
+- **Resultado del refresh**: un `401`/`400` del refresh cierra la sesión y la app vuelve a la bienvenida. Un error de red o `5xx` conserva la sesión y el request falla.
+- **Estado de sesión**: `SessionRepository` expone `StateFlow<SessionState>` (`Unknown | LoggedOut | LoggedIn(user)`). `RootViewModel` lo combina con `app-config`: splash hasta resolver los dos, actualización obligatoria, bienvenida u home.
 - **Pantallas de esta fase:**
   - Splash (resuelve `SessionState` y consulta `/app-config`)
   - Bienvenida (R0)

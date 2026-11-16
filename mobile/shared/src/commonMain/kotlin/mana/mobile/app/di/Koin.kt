@@ -1,28 +1,49 @@
 package mana.mobile.app.di
 
 import mana.mobile.app.AppConfig
+import mana.mobile.app.data.local.InstallationIdProvider
+import mana.mobile.app.data.local.SessionStore
+import mana.mobile.app.data.network.createAuthenticatedHttpClient
 import mana.mobile.app.data.network.createHttpClient
 import mana.mobile.app.data.remote.AppConfigApi
-import mana.mobile.app.presentation.startup.StartupViewModel
+import mana.mobile.app.data.remote.AuthApi
+import mana.mobile.app.data.session.SessionRepository
+import mana.mobile.app.presentation.root.RootViewModel
 import org.koin.core.context.startKoin
+import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModelOf
+import org.koin.core.qualifier.named
 import org.koin.dsl.KoinAppDeclaration
 import org.koin.dsl.module
+
+/** Cliente con bearer y refresh. El cliente sin calificador es el público. */
+val AuthenticatedClient = named("authenticated")
 
 /** Punto de entrada de la inyección de dependencias. Lo llama cada plataforma una sola vez al arrancar. */
 fun initKoin(config: AppConfig, platformDeclaration: KoinAppDeclaration = {}) {
     startKoin {
         platformDeclaration()
-        modules(coreModule(config), startupModule)
+        modules(platformModule(), coreModule(config), sessionModule, startupModule)
     }
 }
+
+/** Lo que cambia por plataforma: hoy, el [mana.mobile.app.data.local.SecureStore]. */
+internal expect fun platformModule(): Module
 
 internal fun coreModule(config: AppConfig) = module {
     single { config }
     single { createHttpClient(get()) }
 }
 
+internal val sessionModule = module {
+    single { SessionStore(get()) }
+    single { InstallationIdProvider(get()) }
+    single { AuthApi(get()) }
+    single { SessionRepository(get(), get()) }
+    single(AuthenticatedClient) { createAuthenticatedHttpClient(get(), get()) }
+}
+
 internal val startupModule = module {
     single { AppConfigApi(get()) }
-    viewModelOf(::StartupViewModel)
+    viewModelOf(::RootViewModel)
 }
