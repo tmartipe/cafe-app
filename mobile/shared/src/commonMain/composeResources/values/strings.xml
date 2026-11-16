@@ -19,6 +19,39 @@
     <string name="welcome_terms_suffix">.</string>
     <string name="coming_soon">Lo estamos terminando: muy pronto vas a poder usarlo.</string>
 
+    <!-- Registro (AUTH-R1) -->
+    <string name="register_title">Creá tu cuenta</string>
+    <string name="register_first_name">Nombre</string>
+    <string name="register_email">Email</string>
+    <string name="register_password">Contraseña</string>
+    <string name="register_password_hint">Al menos 8 caracteres</string>
+    <string name="register_show_password">Mostrar contraseña</string>
+    <string name="register_hide_password">Ocultar contraseña</string>
+    <string name="register_accept_terms">Acepto los </string>
+    <string name="register_submit">Crear cuenta</string>
+    <string name="register_error_first_name">Ingresá tu nombre.</string>
+    <string name="register_error_email">Ingresá un email válido.</string>
+    <string name="register_error_password">La contraseña tiene que tener entre 8 y 128 caracteres.</string>
+    <string name="register_error_terms">Para crear la cuenta tenés que aceptar los términos.</string>
+    <string name="register_email_taken">Ya hay una cuenta con ese email. Probá iniciar sesión.</string>
+    <string name="register_terms_outdated">Actualizamos los términos y la política de privacidad. Revisalos y aceptalos de nuevo.</string>
+    <string name="register_rate_limited">Hiciste demasiados intentos. Probá de nuevo en un rato.</string>
+    <string name="error_network">No pudimos conectarnos. Revisá tu conexión y probá de nuevo.</string>
+    <string name="back">Volver</string>
+
+    <!-- Verificación del email (AUTH-R2) -->
+    <string name="verify_title">Ingresá el código</string>
+    <string name="verify_body">Te mandamos un código de 6 dígitos a tu email. Vence en 30 minutos.</string>
+    <string name="verify_code_label">Código</string>
+    <string name="verify_submit">Verificar</string>
+    <string name="verify_resend">Reenviar código</string>
+    <string name="verify_resend_in">Podés pedir otro en %1$d s</string>
+    <string name="verify_later">Hacerlo después</string>
+    <string name="verify_wrong_code">El código no es correcto. Revisalo y probá de nuevo.</string>
+    <string name="verify_needs_new_code">Ese código ya no sirve. Pedí uno nuevo.</string>
+    <string name="verify_code_sent">Te mandamos un código nuevo.</string>
+    <string name="verify_done">¡Listo! Tu email quedó verificado.</string>
+
     <!-- Home provisorio (lo reemplaza el home de la feature 02) -->
     <string name="home_greeting">¡Hola, %1$s!</string>
     <string name="home_member_number">Socio #%1$s</string>

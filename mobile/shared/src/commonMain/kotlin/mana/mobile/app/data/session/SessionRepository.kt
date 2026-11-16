@@ -19,7 +19,11 @@ sealed interface SessionState {
 
     data object LoggedOut : SessionState
 
-    data class LoggedIn(val user: SessionUser) : SessionState
+    /**
+     * @property promptEmailVerification `true` justo después de registrarse: la app abre "Ingresá el código"
+     *     antes del home (AUTH-R2). Al restaurar la sesión es `false`; el home muestra el banner.
+     */
+    data class LoggedIn(val user: SessionUser, val promptEmailVerification: Boolean = false) : SessionState
 }
 
 /** Par de tokens vigente, en el formato que usa el cliente HTTP. */
@@ -50,7 +54,16 @@ class SessionRepository(
     fun start(session: AuthSessionDto) {
         val user = session.user.let { SessionUser(it.id, it.memberNumber, it.firstName, it.emailVerified) }
         store.save(StoredSession(session.tokens.accessToken, session.tokens.refreshToken, session.memberSecret, user))
-        _state.value = SessionState.LoggedIn(user)
+        _state.value = SessionState.LoggedIn(user, promptEmailVerification = session.isNewAccount && !user.emailVerified)
+    }
+
+    /** El backend confirmó el email (AUTH-R2): se guarda para que el banner no vuelva a aparecer. */
+    fun markEmailVerified() {
+        val current = store.load() ?: return
+        if (current.user.emailVerified) return
+        val updated = current.copy(user = current.user.copy(emailVerified = true))
+        store.save(updated)
+        _state.value = SessionState.LoggedIn(updated.user)
     }
 
     fun currentTokens(): SessionTokens? = store.load()?.let { SessionTokens(it.accessToken, it.refreshToken) }

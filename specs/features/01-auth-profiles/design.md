@@ -256,6 +256,9 @@ En una sola transacción: `status = DELETED`, email reemplazado por `deleted+<id
 - **Ktor**: dos clientes. El público (sin token) sirve para `app-config`, login, registro y refresh. El autenticado usa el plugin `Auth` con `bearer { refreshTokens { … } }`. `SessionRepository.refresh` tiene un mutex y recibe el refresh token del request que falló: si otro request ya renovó, devuelve el par nuevo sin llamar al backend.
 - **Resultado del refresh**: un `401`/`400` del refresh cierra la sesión y la app vuelve a la bienvenida. Un error de red o `5xx` conserva la sesión y el request falla.
 - **Estado de sesión**: `SessionRepository` expone `StateFlow<SessionState>` (`Unknown | LoggedOut | LoggedIn(user)`). `RootViewModel` lo combina con `app-config`: splash hasta resolver los dos, actualización obligatoria, bienvenida u home.
+- **Navegación:** `navigation-compose` con dos grafos, uno sin sesión (bienvenida → registro) y otro con sesión (home, "Ingresá el código"). Al iniciar o cerrar sesión se cambia de grafo, así "volver" nunca cruza de uno al otro. Recién registrado (`SessionState.LoggedIn.promptEmailVerification`), el grafo con sesión arranca en "Ingresá el código"; "Hacerlo después" va al home, que muestra el banner hasta verificar.
+- **Registro (AUTH-R1, NF1):** nombre, email, contraseña y aceptación de términos en una sola pantalla; la app valida lo mismo que el backend antes de enviar. Se envía la versión de términos de `app-config`; si el backend responde `AUTH_TERMS_OUTDATED`, la app vuelve a pedir `app-config` y desmarca la aceptación.
+- **Código (AUTH-R2):** 6 dígitos, se envía solo al completar el sexto. "Reenviar código" queda bloqueado 60 s después de cada reenvío (o lo que diga `Retry-After`).
 - **Pantallas de esta fase:**
   - Splash (resuelve `SessionState` y consulta `/app-config`)
   - Bienvenida (R0)
@@ -267,6 +270,9 @@ En una sola transacción: `status = DELETED`, email reemplazado por `deleted+<id
 ## Admin web
 
 - React + TypeScript con Vite, React Router y TanStack Query. Habla solo con el BFF (`/bff/*`).
+- **Navegación:** `navigation-compose` con dos grafos, uno sin sesión (bienvenida → registro) y otro con sesión (home, "Ingresá el código"). Al iniciar o cerrar sesión se cambia de grafo, así "volver" nunca cruza de uno al otro. Recién registrado (`SessionState.LoggedIn.promptEmailVerification`), el grafo con sesión arranca en "Ingresá el código"; "Hacerlo después" va al home, que muestra el banner hasta verificar.
+- **Registro (AUTH-R1, NF1):** nombre, email, contraseña y aceptación de términos en una sola pantalla; la app valida lo mismo que el backend antes de enviar. Se envía la versión de términos de `app-config`; si el backend responde `AUTH_TERMS_OUTDATED`, la app vuelve a pedir `app-config` y desmarca la aceptación.
+- **Código (AUTH-R2):** 6 dígitos, se envía solo al completar el sexto. "Reenviar código" queda bloqueado 60 s después de cada reenvío (o lo que diga `Retry-After`).
 - **Pantallas de esta fase:** Login, Cambio de contraseña obligatorio (R22), layout protegido con el nombre y rol del staff y botón "Cerrar sesión".
 
 ## Decisiones

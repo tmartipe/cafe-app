@@ -97,7 +97,7 @@ class SessionRepositoryTest {
             ),
         )
 
-        assertEquals(SessionState.LoggedIn(user), repository.state.value)
+        assertEquals(SessionState.LoggedIn(user, promptEmailVerification = true), repository.state.value, "registro nuevo sin verificar: pide el código")
         assertEquals(StoredSession("access-1", "rt_1", "SECRET", user), store.load())
     }
 

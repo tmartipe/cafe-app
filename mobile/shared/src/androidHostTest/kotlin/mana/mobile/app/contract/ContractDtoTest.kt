@@ -8,6 +8,8 @@ import mana.mobile.app.data.remote.dto.AuthSessionDto
 import mana.mobile.app.data.remote.dto.DeviceDto
 import mana.mobile.app.data.remote.dto.MemberSummaryDto
 import mana.mobile.app.data.remote.dto.RefreshTokenRequestDto
+import mana.mobile.app.data.remote.dto.RegisterRequestDto
+import mana.mobile.app.data.remote.dto.VerifyEmailRequestDto
 import mana.mobile.app.data.remote.dto.TokenPairDto
 import mana.mobile.app.data.remote.dto.FeaturesDto
 import mana.mobile.app.data.remote.dto.FieldErrorDto
@@ -89,6 +91,37 @@ class ContractDtoTest {
         )
 
         Contract.assertConforms(AuthSessionDto.serializer(), session, Contract.MOBILE, "AuthSession")
+    }
+
+    // ---------------------------------------------------------------- registro y verificación (SCRUM-42/43)
+
+    @Test
+    fun registerRequestExampleDecodesAndConforms() {
+        val dto = Contract.decode(RegisterRequestDto.serializer(), Contract.requestExample(Contract.MOBILE, "register"))
+
+        assertEquals("ana@example.com", dto.email)
+        Contract.assertConforms(RegisterRequestDto.serializer(), dto, Contract.MOBILE, "RegisterRequest")
+        Contract.assertConforms(
+            RegisterRequestDto.serializer(),
+            dto.copy(device = dto.device.copy(model = null)),
+            Contract.MOBILE,
+            "RegisterRequest",
+        )
+    }
+
+    @Test
+    fun verifyEmailRequestExampleDecodesAndConforms() {
+        val dto = Contract.decode(VerifyEmailRequestDto.serializer(), Contract.requestExample(Contract.MOBILE, "verifyEmail"))
+
+        Contract.assertConforms(VerifyEmailRequestDto.serializer(), dto, Contract.MOBILE, "VerifyEmailRequest")
+    }
+
+    @Test
+    fun registerResponseExampleDecodes() {
+        val dto = Contract.decode(AuthSessionDto.serializer(), Contract.responseExample(Contract.MOBILE, "register", "201"))
+
+        assertEquals(true, dto.isNewAccount)
+        assertEquals(false, dto.user.emailVerified)
     }
 
     // ---------------------------------------------------------------- errores (Problem)
