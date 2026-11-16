@@ -2,8 +2,28 @@
 <!-- Idioma por defecto: español (Argentina). constitution §3: strings externalizados desde el día uno. -->
 <resources>
     <string name="app_name">Maná App</string>
-    <string name="skeleton_subtitle">Sumá puntos, usá tus cupones y enterate de los eventos.</string>
     <string name="startup_update_title">Actualizá Maná App</string>
     <string name="startup_update_body">Esta versión ya no es compatible. Actualizá la app para seguir sumando puntos y usando tus beneficios.</string>
     <string name="startup_update_button">Actualizar</string>
+
+    <!-- Bienvenida (AUTH-R0) -->
+    <string name="welcome_tagline">Sumá puntos en cada compra, usá tus cupones y enterate de los eventos y torneos del café.</string>
+    <string name="welcome_google">Continuar con Google</string>
+    <string name="welcome_apple">Continuar con Apple</string>
+    <string name="welcome_register">Crear cuenta con email</string>
+    <string name="welcome_login">Ya tengo cuenta</string>
+    <string name="welcome_terms_prefix">Al continuar, aceptás los </string>
+    <string name="welcome_terms_link">Términos</string>
+    <string name="welcome_terms_middle"> y la </string>
+    <string name="welcome_privacy_link">Política de privacidad</string>
+    <string name="welcome_terms_suffix">.</string>
+    <string name="coming_soon">Lo estamos terminando: muy pronto vas a poder usarlo.</string>
+
+    <!-- Home provisorio (lo reemplaza el home de la feature 02) -->
+    <string name="home_greeting">¡Hola, %1$s!</string>
+    <string name="home_member_number">Socio #%1$s</string>
+    <string name="home_verify_email_title">Verificá tu email</string>
+    <string name="home_verify_email_body">Te mandamos un código de 6 dígitos. Podés seguir sumando puntos mientras tanto.</string>
+    <string name="home_verify_email_button">Ingresar código</string>
+    <string name="home_sign_out">Cerrar sesión</string>
 </resources>
