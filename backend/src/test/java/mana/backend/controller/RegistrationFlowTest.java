@@ -55,7 +55,7 @@ class RegistrationFlowTest {
                 .doesNotContain("contraseña");
 
         Map<String, Object> row = jdbc.queryForMap("""
-                SELECT u.email, u.password_hash, u.role, u.email_verified, u.terms_version, u.terms_accepted_at, p.first_name
+                SELECT u.email::text AS email, u.password_hash, u.role, u.email_verified, u.terms_version, u.terms_accepted_at, p.first_name
                 FROM app_user u JOIN profile p ON p.user_id = u.id WHERE u.email = ?""", email);
         assertThat(row.get("email")).isEqualTo(email); // normalizado a minúsculas
         assertThat((String) row.get("password_hash")).startsWith("$argon2id$"); // AUTH-NF2
