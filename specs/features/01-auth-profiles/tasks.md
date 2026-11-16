@@ -39,10 +39,10 @@
 - [x] Mobile: splash, bienvenida y home provisorio → R0 · SCRUM-39
 
 ### Registro con email y verificación por código — SCRUM-29
-- [ ] Backend: registro con Argon2id → R1, NF2 · SCRUM-40
-- [ ] Backend: códigos de 6 dígitos, email y verificación → R2 · SCRUM-41
-- [ ] Mobile: pantalla de registro → R1, NF1 · SCRUM-42
-- [ ] Mobile: pantalla de código y banner en el home → R2 · SCRUM-43
+- [x] Backend: registro con Argon2id → R1, NF2 · SCRUM-40
+- [x] Backend: códigos de 6 dígitos, email y verificación → R2 · SCRUM-41
+- [x] Mobile: pantalla de registro → R1, NF1 · SCRUM-42
+- [x] Mobile: pantalla de código y banner en el home → R2 · SCRUM-43
 
 ### Login con email — SCRUM-30
 - [ ] Backend: login con rate limiting → R5, R7 · SCRUM-44

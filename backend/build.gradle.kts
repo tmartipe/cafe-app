@@ -18,11 +18,14 @@ repositories {
     mavenCentral()
 }
 
-val archunitVersion = "1.4.1"
+val archunitVersion = "1.5.1"
+val springModulithVersion = "2.1.2"
+val bouncyCastleVersion = "1.87"
 
 dependencies {
     // BOM: versiones gestionadas por Spring Boot (sin el plugin dependency-management).
     implementation(platform(SpringBootPlugin.BOM_COORDINATES))
+    implementation(platform("org.springframework.modulith:spring-modulith-bom:$springModulithVersion"))
 
     implementation("org.springframework.boot:spring-boot-starter-webmvc")
     implementation("org.springframework.boot:spring-boot-starter-validation")
@@ -33,6 +36,10 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-mail")
     implementation("com.nimbusds:nimbus-jose-jwt") // claves RSA de los JWT (versión del BOM de Boot)
     implementation("org.springframework.boot:spring-boot-starter-actuator")
+    // Registro de publicaciones de eventos de dominio (constitution §3): no se pierden si el listener falla.
+    implementation("org.springframework.modulith:spring-modulith-starter-jdbc")
+    // Argon2id para contraseñas (AUTH-NF2): Argon2PasswordEncoder usa BouncyCastle.
+    implementation("org.bouncycastle:bcprov-jdk18on:$bouncyCastleVersion")
 
     runtimeOnly("org.postgresql:postgresql")
     runtimeOnly("org.flywaydb:flyway-database-postgresql")
@@ -43,6 +50,7 @@ dependencies {
     testImplementation("com.tngtech.archunit:archunit-junit5:$archunitVersion")
     testImplementation("org.testcontainers:testcontainers-junit-jupiter")
     testImplementation("org.testcontainers:testcontainers-postgresql")
+    testImplementation("org.awaitility:awaitility")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
