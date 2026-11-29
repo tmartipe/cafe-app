@@ -38,6 +38,35 @@ public class AppUserRepository {
         return insert(id, email, null, true, firstName, termsVersion, now);
     }
 
+    /**
+     * Crea una cuenta de staff con email verificado (AUTH-R20). No acepta términos: esos son de los socios.
+     *
+     * @throws org.springframework.dao.DuplicateKeyException si el email ya existe
+     */
+    public void insertStaff(
+            UUID id, String email, String passwordHash, UserRole role, String firstName, boolean mustChangePassword, Instant now) {
+        if (role == UserRole.CUSTOMER) {
+            throw new IllegalArgumentException("insertStaff es para roles de staff");
+        }
+        OffsetDateTime at = OffsetDateTime.ofInstant(now, ZoneOffset.UTC);
+        jdbc.update("""
+                INSERT INTO app_user (id, email, password_hash, email_verified, role, must_change_password, created_at)
+                VALUES (?, ?, ?, TRUE, ?, ?, ?)
+                """, id, email, passwordHash, role.name(), mustChangePassword, at);
+        jdbc.update("INSERT INTO profile (user_id, first_name, updated_at) VALUES (?, ?, ?)", id, firstName, at);
+    }
+
+    /** ¿Hay alguna cuenta no eliminada con ese rol? */
+    public boolean existsWithRole(UserRole role) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM app_user WHERE role = ? AND status <> 'DELETED')", Boolean.class, role.name()));
+    }
+
+    /** Lock de Postgres hasta el fin de la transacción, para tareas que no deben correr en paralelo entre instancias. */
+    public void lockAdvisory(long key) {
+        jdbc.query("SELECT pg_advisory_xact_lock(?)", rs -> {}, key);
+    }
+
     private long insert(
             UUID id, String email, String passwordHash, boolean emailVerified, String firstName, String termsVersion, Instant now) {
         OffsetDateTime at = OffsetDateTime.ofInstant(now, ZoneOffset.UTC);

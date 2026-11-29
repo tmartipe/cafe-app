@@ -23,3 +23,7 @@ mana:
     google:
       # Client ID Web del proyecto de Google Cloud de desarrollo (no es secreto: viaja dentro de la app).
       client-ids: ${GOOGLE_OAUTH_CLIENT_IDS:618804458664-ic896e1g6bbcie56429jmca5d49oi3on.apps.googleusercontent.com}
+  # Primer ADMIN para el panel local (AUTH-R20). Pide cambiar la contraseña en el primer login. SOLO DESARROLLO.
+  bootstrap-admin:
+    email: ${BOOTSTRAP_ADMIN_EMAIL:admin@mana.local}
+    password: ${BOOTSTRAP_ADMIN_PASSWORD:cambiar-en-el-primer-login}
