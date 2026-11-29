@@ -69,6 +69,14 @@ Sin `google.webClientId`, la app oculta "Continuar con Google".
    prueba). El emulador tiene que tener **Google Play** (imagen "Google Play", no "Google APIs").
 3. En la app: **Continuar con Google** → elegí la cuenta → entrás al home con el email ya verificado.
 
+### En un celular
+
+1. Activá la **depuración USB** (Opciones de desarrollador) y conectalo por cable.
+2. `adb reverse tcp:8080 tcp:8080` (se pierde al desconectar el cable).
+3. En `mobile/local.properties`: `api.baseUrl=http://localhost:8080`; sincronizá Gradle y corré `devDebug` en el celular.
+4. El celular tiene que tener la cuenta de Google, que tiene que estar en los usuarios de prueba. El SHA-1 es el de la PC
+   que compila, así que el client Android ya sirve.
+
 ## Problemas comunes
 
 | Síntoma | Causa probable |
