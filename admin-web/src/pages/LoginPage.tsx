@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Navigate } from "react-router";
 import { ApiError } from "../api";
+import logoAzul from "../assets/brand/logo-azul-sin-fondo.png";
 import { useLogin, useSession } from "../session";
 import { strings } from "../strings";
 
@@ -31,6 +32,7 @@ export function LoginPage() {
   return (
     <main className="login">
       <form className="login__card" onSubmit={submit} noValidate>
+        <img className="login__logo" src={logoAzul} alt={strings.appTitle} />
         <h1>{strings.loginTitle}</h1>
         <p>{strings.loginSubtitle}</p>
         <label>

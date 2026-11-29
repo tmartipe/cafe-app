@@ -63,7 +63,8 @@ describe("login del staff", () => {
     fireEvent.change(screen.getByLabelText("Contraseña"), { target: { value: "la-correcta" } });
     fireEvent.click(screen.getByRole("button", { name: "Iniciar sesión" }));
 
-    expect(await screen.findByTestId("staff-name")).toHaveTextContent("Ana · Encargado");
+    expect(await screen.findByTestId("staff-name")).toHaveTextContent("Ana");
+    expect(screen.getByText("Encargado")).toBeInTheDocument();
     expect(router.state.location.pathname).toBe("/");
     const loginCall = fetchMock.mock.calls.find(([url]) => url === "/bff/login");
     expect(JSON.parse(String(loginCall?.[1]?.body))).toEqual({ email: "admin@mana.local", password: "la-correcta" });

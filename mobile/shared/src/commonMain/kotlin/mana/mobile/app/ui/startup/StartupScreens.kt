@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -17,15 +18,20 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import mana.mobile.app.resources.Res
+import mana.mobile.app.ui.theme.ManaIsotipo
 import mana.mobile.app.resources.startup_update_body
 import mana.mobile.app.resources.startup_update_button
 import mana.mobile.app.resources.startup_update_title
 import org.jetbrains.compose.resources.stringResource
 
+/** Splash: el isotipo de Maná mientras se resuelven `app-config` y la sesión. */
 @Composable
 fun SplashScreen(modifier: Modifier = Modifier) {
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        CircularProgressIndicator()
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(32.dp)) {
+            ManaIsotipo(modifier = Modifier.size(112.dp))
+            CircularProgressIndicator(strokeWidth = 3.dp, modifier = Modifier.size(28.dp))
+        }
     }
 }
 

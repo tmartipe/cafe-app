@@ -27,8 +27,8 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import mana.mobile.app.presentation.root.WelcomeOptions
+import mana.mobile.app.ui.theme.ManaLogo
 import mana.mobile.app.resources.Res
-import mana.mobile.app.resources.app_name
 import mana.mobile.app.resources.welcome_apple
 import mana.mobile.app.resources.welcome_google
 import mana.mobile.app.resources.welcome_login
@@ -62,12 +62,12 @@ fun WelcomeScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(Modifier.weight(1f))
-        Text(stringResource(Res.string.app_name), style = MaterialTheme.typography.displaySmall)
+        ManaLogo(modifier = Modifier.fillMaxWidth(0.7f))
         Text(
             stringResource(Res.string.welcome_tagline),
             style = MaterialTheme.typography.bodyLarge,
             textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 12.dp),
+            modifier = Modifier.padding(top = 24.dp),
         )
         Spacer(Modifier.weight(1f))
 

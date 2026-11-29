@@ -7,6 +7,7 @@
     <string name="startup_update_button">Actualizar</string>
 
     <!-- Bienvenida (AUTH-R0) -->
+    <string name="logo_description">Maná, café y juegos</string>
     <string name="welcome_tagline">Sumá puntos en cada compra, usá tus cupones y enterate de los eventos y torneos del café.</string>
     <string name="welcome_google">Continuar con Google</string>
     <string name="welcome_apple">Continuar con Apple</string>
