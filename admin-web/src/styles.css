@@ -1,109 +1,223 @@
+/* Marca Maná (sistema de diseño, tokens.json): paleta, Poppins y formas redondeadas. */
+@font-face {
+  font-family: "Poppins";
+  src: url("./assets/fonts/Poppins-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Poppins";
+  src: url("./assets/fonts/Poppins-SemiBold.ttf") format("truetype");
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Poppins";
+  src: url("./assets/fonts/Poppins-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Poppins";
+  src: url("./assets/fonts/Poppins-Black.ttf") format("truetype");
+  font-weight: 900;
+  font-display: swap;
+}
+
 :root {
-  --espresso: #3e2723;
-  --crema: #d7a86e;
-  --leche: #fff8f0;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  color: var(--espresso);
-  background: var(--leche);
+  /* Paleta: nada fuera de estos colores. */
+  --azul: #466db5;
+  --beige: #f2e0c0;
+  --amarillo: #f8951d; /* se ve naranja */
+  --marron: #7e4d2c;
+  --verde: #6bb548;
+  --negro: #231f20;
+  --blanco: #ffffff;
+  --azul-tinte: #ebeef7;
+
+  --surface: var(--blanco);
+  --surface-soft: var(--beige);
+  --ink: var(--negro);
+  --ink-muted: var(--marron);
+
+  --radius-sm: 8px;
+  --radius-md: 16px;
+  --radius-lg: 32px;
+  --radius-full: 9999px;
+
+  font-family: "Poppins", system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--surface);
 }
 
 body {
   margin: 0;
+  background: var(--surface);
 }
 
-.layout__header {
-  padding: 12px 24px;
-  background: var(--espresso);
-  color: var(--leche);
-  font-weight: 600;
+h1,
+h2 {
+  font-weight: 700;
+  line-height: 1.15;
 }
 
-.layout__main {
-  padding: 24px;
-  max-width: 960px;
-  margin: 0 auto;
-}
+/* ---------------------------------------------------------------- layout del panel */
 
 .layout__header {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 16px;
+  padding: 12px 24px;
+  background: var(--azul);
+  color: var(--blanco);
+}
+
+.layout__logo {
+  height: 40px;
+  width: auto;
+  display: block;
 }
 
 .layout__user {
   display: flex;
   align-items: center;
   gap: 12px;
-  font-weight: 400;
+  font-weight: 600;
+}
+
+.layout__role {
+  padding: 2px 10px;
+  border-radius: var(--radius-full);
+  background: var(--amarillo);
+  color: var(--negro);
+  font-size: 12px;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 .layout__user button {
   background: transparent;
-  color: var(--leche);
-  border: 1px solid var(--crema);
-  border-radius: 6px;
-  padding: 4px 12px;
+  color: var(--blanco);
+  border: 2px solid var(--blanco);
+  border-radius: var(--radius-full);
+  padding: 4px 14px;
+  font: inherit;
   cursor: pointer;
+}
+
+.layout__user button:hover {
+  background: var(--blanco);
+  color: var(--azul);
+}
+
+.layout__main {
+  padding: 32px 24px;
+  max-width: 960px;
+  margin: 0 auto;
 }
 
 .layout__status {
   padding: 24px;
 }
 
+/* ---------------------------------------------------------------- login y cambio de contraseña */
+
 .login {
   min-height: 100vh;
   display: grid;
   place-items: center;
   padding: 16px;
+  box-sizing: border-box;
+  background: var(--beige);
+}
+
+.login__logo {
+  width: min(240px, 70%);
+  height: auto;
+  align-self: center;
+  margin-bottom: 8px;
 }
 
 .login__card {
   width: 100%;
-  max-width: 360px;
+  max-width: 380px;
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 24px;
-  background: #fff;
-  border: 1px solid #ead9c6;
-  border-radius: 12px;
+  gap: 14px;
+  padding: 32px 24px;
+  background: var(--blanco);
+  border-radius: var(--radius-lg);
+  margin: 0 auto;
+}
+
+.layout__main .login__card {
+  border: 2px solid var(--beige);
 }
 
 .login__card h1 {
   margin: 0;
+  font-size: 28px;
+}
+
+.login__card p {
+  margin: 0;
+  color: var(--ink-muted);
 }
 
 .login__card label {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
   font-size: 14px;
+  font-weight: 600;
+}
+
+.login__card small {
+  font-weight: 400;
+  color: var(--ink-muted);
 }
 
 .login__card input {
-  padding: 8px 10px;
-  border: 1px solid #c9b29a;
-  border-radius: 6px;
+  padding: 10px 14px;
+  border: 2px solid var(--beige);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-weight: 400;
   font-size: 16px;
+  color: var(--ink);
+  background: var(--blanco);
+}
+
+.login__card input:focus {
+  outline: none;
+  border-color: var(--azul);
 }
 
 .login__card button {
-  padding: 10px;
+  margin-top: 4px;
+  padding: 12px;
   border: 0;
-  border-radius: 6px;
-  background: var(--espresso);
-  color: var(--leche);
+  border-radius: var(--radius-full);
+  background: var(--azul);
+  color: var(--blanco);
+  font: inherit;
   font-size: 16px;
+  font-weight: 700;
   cursor: pointer;
 }
 
 .login__card button:disabled {
-  opacity: 0.6;
+  opacity: 0.55;
   cursor: default;
 }
 
 .login__error {
-  margin: 0;
-  color: #b3261e;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--beige);
+  color: var(--negro) !important;
+  font-size: 14px;
 }

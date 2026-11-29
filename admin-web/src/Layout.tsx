@@ -1,4 +1,5 @@
 import { Navigate, Outlet } from "react-router";
+import logoBlanco from "./assets/brand/logo-blanco-sin-fondo.png";
 import { ChangePasswordPage } from "./pages/ChangePasswordPage";
 import { useLogout, useSession } from "./session";
 import { strings } from "./strings";
@@ -19,11 +20,10 @@ export function Layout() {
   return (
     <div className="layout">
       <header className="layout__header">
-        <span>{strings.appTitle}</span>
+        <img className="layout__logo" src={logoBlanco} alt={strings.appTitle} />
         <span className="layout__user">
-          <span data-testid="staff-name">
-            {user.firstName} · {strings.roles[user.role]}
-          </span>
+          <span data-testid="staff-name">{user.firstName}</span>
+          <span className="layout__role">{strings.roles[user.role]}</span>
           <button type="button" onClick={() => logoutMutation.mutate(csrfToken)} disabled={logoutMutation.isPending}>
             {strings.logout}
           </button>
