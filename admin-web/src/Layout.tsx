@@ -1,4 +1,4 @@
-import { Navigate, Outlet } from "react-router";
+import { NavLink, Navigate, Outlet } from "react-router";
 import logoBlanco from "./assets/brand/logo-blanco-sin-fondo.png";
 import { ChangePasswordPage } from "./pages/ChangePasswordPage";
 import { useLogout, useSession } from "./session";
@@ -20,7 +20,17 @@ export function Layout() {
   return (
     <div className="layout">
       <header className="layout__header">
-        <img className="layout__logo" src={logoBlanco} alt={strings.appTitle} />
+        <div className="layout__brand">
+          <img className="layout__logo" src={logoBlanco} alt={strings.appTitle} />
+          {!user.mustChangePassword && (
+            <nav className="layout__nav">
+              <NavLink to="/" end>
+                {strings.navHome}
+              </NavLink>
+              <NavLink to="/caja">{strings.navCaja}</NavLink>
+            </nav>
+          )}
+        </div>
         <span className="layout__user">
           <span data-testid="staff-name">{user.firstName}</span>
           <span className="layout__role">{strings.roles[user.role]}</span>

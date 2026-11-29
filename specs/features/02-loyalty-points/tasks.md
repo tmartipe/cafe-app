@@ -17,7 +17,7 @@
 - [ ] **2.12** Test de carga: 20 cargas concurrentes al mismo socio → saldo correcto; p95 < 1 s. → NF1, NF2
 
 ## BFF + Admin web
-- [ ] **2.13** Pantalla "Caja": escaneo con cámara y lector USB, ingreso manual, ficha del socio, contador de sesión. → R3–R5
+- [x] **2.13** Pantalla "Caja": escaneo con cámara y lector USB, ingreso manual, ficha del socio, contador de sesión. → R3–R5
 - [ ] **2.14** Formulario "Sumar puntos" con monto, ticket y resumen (puntos, promo aplicada, saldo final). → R6–R10
 - [ ] **2.15** Canje de premio desde la ficha. → R13, R14
 - [ ] **2.16** ABM de premios, promociones y configuración. → R6, R8, R10, R11

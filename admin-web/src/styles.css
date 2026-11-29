@@ -221,3 +221,174 @@ h2 {
   color: var(--negro) !important;
   font-size: 14px;
 }
+
+/* ---------------------------------------------------------------- navegación */
+
+.layout__brand {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+.layout__nav {
+  display: flex;
+  gap: 4px;
+}
+
+.layout__nav a {
+  padding: 6px 14px;
+  border-radius: var(--radius-full);
+  color: var(--blanco);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.layout__nav a.active {
+  background: var(--blanco);
+  color: var(--azul);
+}
+
+/* ---------------------------------------------------------------- caja */
+
+.caja {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.caja h1 {
+  margin: 0;
+}
+
+.caja__scan {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.caja__scan label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.caja__scan input {
+  padding: 14px 16px;
+  border: 2px solid var(--azul);
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-size: 18px;
+}
+
+.caja__actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.caja button {
+  padding: 10px 20px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--azul);
+  color: var(--blanco);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.caja button.secondary {
+  background: var(--beige);
+  color: var(--negro);
+}
+
+.caja button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.caja__camera {
+  width: 100%;
+  max-width: 480px;
+  border-radius: var(--radius-md);
+  background: var(--negro);
+}
+
+.caja__member {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px;
+  border-radius: var(--radius-lg);
+  background: var(--beige);
+}
+
+.caja__member--expired {
+  opacity: 0.6;
+}
+
+.caja__member header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.caja__member h2 {
+  margin: 0;
+  font-size: 28px;
+}
+
+.caja__member p {
+  margin: 4px 0 0;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.caja__tag {
+  padding: 2px 10px;
+  border-radius: var(--radius-full);
+  background: var(--blanco);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.caja__tag--warn {
+  background: var(--amarillo);
+  color: var(--negro);
+}
+
+.caja__timer {
+  font-weight: 700;
+  color: var(--marron);
+}
+
+.caja__balances {
+  display: flex;
+  gap: 16px;
+  margin: 0;
+}
+
+.caja__balances div {
+  min-width: 140px;
+  padding: 12px 16px;
+  border-radius: var(--radius-md);
+  background: var(--blanco);
+}
+
+.caja__balances dt {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--marron);
+}
+
+.caja__balances dd {
+  margin: 0;
+  font-size: 32px;
+  font-weight: 900;
+  color: var(--azul);
+}
