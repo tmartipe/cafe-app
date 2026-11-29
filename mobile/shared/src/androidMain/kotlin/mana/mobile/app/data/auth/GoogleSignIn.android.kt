@@ -1,6 +1,7 @@
 package mana.mobile.app.data.auth
 
 import android.content.Context
+import android.util.Log
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
@@ -46,11 +47,17 @@ private class CredentialManagerGoogleSignIn(
         } catch (e: GetCredentialCancellationException) {
             GoogleCredentialResult.Cancelled
         } catch (e: NoCredentialException) {
+            // También llega acá cuando el client Android (paquete + SHA-1) no coincide: el mensaje lo dice.
+            Log.w(TAG, "Sin credenciales: ${e.type} ${e.errorMessage}", e)
             GoogleCredentialResult.NoAccounts
         } catch (e: GetCredentialException) {
+            Log.w(TAG, "Falló getCredential: ${e.type} ${e.errorMessage}", e)
             GoogleCredentialResult.Failed
         } catch (e: GoogleIdTokenParsingException) {
+            Log.w(TAG, "idToken de Google ilegible", e)
             GoogleCredentialResult.Failed
         }
     }
 }
+
+private const val TAG = "GoogleSignIn"
