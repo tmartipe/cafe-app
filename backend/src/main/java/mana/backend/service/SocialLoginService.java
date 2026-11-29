@@ -93,6 +93,7 @@ public class SocialLoginService {
             Optional<MemberAccount> byEmail = users.findByEmailForUpdate(identity.email());
             if (byEmail.isPresent()) {
                 account = byEmail.get();
+                requireCustomer(account); // antes de vincular o reclamar: una cuenta de staff no entra por la app
                 if (!account.emailVerified()) {
                     account = claim(account, now);
                 }
@@ -103,6 +104,7 @@ public class SocialLoginService {
             identities.link(identity.provider(), identity.subject(), account.id());
         }
 
+        requireCustomer(account);
         if (account.status() != UserStatus.ACTIVE) {
             throw new ApiException(HttpStatus.FORBIDDEN, ErrorCodes.AUTH_ACCOUNT_DISABLED);
         }
@@ -133,5 +135,12 @@ public class SocialLoginService {
         events.publishEvent(new UserRegistered(id));
         return new MemberAccount(id, memberNumber, identity.email(), true, UserRole.CUSTOMER, UserStatus.ACTIVE,
                 identity.firstName());
+    }
+
+    /** Constitution P8: la app mobile es solo para socios. Con una cuenta de staff, el mismo error que un token inválido. */
+    private static void requireCustomer(MemberAccount account) {
+        if (account.role() != UserRole.CUSTOMER) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, ErrorCodes.AUTH_OAUTH_TOKEN_INVALID);
+        }
     }
 }

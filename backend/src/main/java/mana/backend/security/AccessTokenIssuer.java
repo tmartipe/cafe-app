@@ -21,6 +21,7 @@ import org.springframework.stereotype.Component;
 public class AccessTokenIssuer {
 
     public static final String MOBILE_AUDIENCE = "mana-mobile";
+    public static final String ADMIN_AUDIENCE = "mana-admin";
     public static final String ROLE_CLAIM = "role";
     public static final String SESSION_CLAIM = "sid";
 

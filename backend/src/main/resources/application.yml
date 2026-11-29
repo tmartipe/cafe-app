@@ -49,6 +49,8 @@ mana:
     access-token-ttl: PT15M
     mobile-refresh-ttl: P30D        # se extiende con cada refresh
     refresh-reuse-grace: PT10S      # reintento con el token recién rotado (design.md, Refresh)
+    staff-idle-ttl: PT12H           # AUTH-R23: la sesión del staff vence a las 12 h sin uso…
+    staff-max-ttl: P7D              # …o a los 7 días del login
     jwt-signing-key: ${JWT_SIGNING_KEY:}                     # RSA privada, PEM PKCS#8
     member-secret-key: ${MEMBER_SECRET_ENCRYPTION_KEY:}      # AES-256, 32 bytes en Base64
     code-pepper: ${CODE_PEPPER:}                             # HMAC de los códigos de 6 dígitos
@@ -59,6 +61,10 @@ mana:
       client-ids: ${GOOGLE_OAUTH_CLIENT_IDS:}                # Web + iOS, separados por coma
       jwk-set-uri: https://www.googleapis.com/oauth2/v3/certs
     dev-keys: false                 # true solo en local y tests: genera las claves que falten
+
+  # API admin (AUTH-R26): solo la usa el BFF, que manda este secreto en X-BFF-Key.
+  admin:
+    bff-api-key: ${BFF_API_KEY:}
 
   # Primer ADMIN (AUTH-R20): se crea al arrancar solo si no existe ningún ADMIN.
   bootstrap-admin:

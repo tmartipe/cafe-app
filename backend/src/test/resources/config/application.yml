@@ -2,3 +2,5 @@
 mana:
   auth:
     dev-keys: true   # genera la clave JWT y la de member_secret al arrancar
+  admin:
+    bff-api-key: test-bff-key

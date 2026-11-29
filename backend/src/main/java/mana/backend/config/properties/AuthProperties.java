@@ -18,6 +18,8 @@ public record AuthProperties(
         @NotNull Duration accessTokenTtl,
         @NotNull Duration mobileRefreshTtl,
         @NotNull Duration refreshReuseGrace,
+        @NotNull Duration staffIdleTtl,
+        @NotNull Duration staffMaxTtl,
         String jwtSigningKey,
         String memberSecretKey,
         String codePepper,
