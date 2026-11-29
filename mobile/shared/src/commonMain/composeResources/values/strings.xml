@@ -46,6 +46,16 @@
     <string name="login_rate_limited">Hiciste demasiados intentos. Esperá un minuto y probá de nuevo.</string>
     <string name="login_forgot_password">¿Olvidaste tu contraseña?</string>
     <string name="login_no_account">¿No tenés cuenta? Creá una</string>
+    <string name="reset_title">Recuperá tu contraseña</string>
+    <string name="reset_email_body">Ingresá el email de tu cuenta y te mandamos un código para crear una contraseña nueva.</string>
+    <string name="reset_send_code">Enviar código</string>
+    <string name="reset_code_body">Si %1$s tiene una cuenta, te llegó un código de 6 dígitos. Vence en 15 minutos.</string>
+    <string name="reset_new_password_body">Elegí tu contraseña nueva. Vas a tener que iniciar sesión de nuevo en todos tus dispositivos.</string>
+    <string name="reset_new_password">Contraseña nueva</string>
+    <string name="reset_save">Guardar contraseña</string>
+    <string name="reset_rate_limited">Ya te mandamos un código hace poco. Esperá un minuto para pedir otro.</string>
+    <string name="reset_token_expired">Pasó demasiado tiempo. Pedí un código nuevo.</string>
+    <string name="reset_done">¡Listo! Iniciá sesión con tu contraseña nueva.</string>
     <string name="error_network">No pudimos conectarnos. Revisá tu conexión y probá de nuevo.</string>
     <string name="back">Volver</string>
 

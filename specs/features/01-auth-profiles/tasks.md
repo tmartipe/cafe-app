@@ -55,8 +55,8 @@
 - [ ] Mobile iOS: Google Sign-In (requiere Mac) → R3 · SCRUM-49
 
 ### Recuperación de contraseña — SCRUM-32
-- [ ] Backend: forgot, verify y reset → R9, R9b, R10 · SCRUM-50
-- [ ] Mobile: email → código → nueva contraseña → R9 · SCRUM-51
+- [x] Backend: forgot, verify y reset → R9, R9b, R10 · SCRUM-50
+- [x] Mobile: email → código → nueva contraseña → R9 · SCRUM-51
 
 ### Cerrar sesión — SCRUM-33
 - [ ] Backend: logout → R8 · SCRUM-52

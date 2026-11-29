@@ -75,6 +75,30 @@ data class LoginRequestDto(
     override fun toString() = "LoginRequestDto()" // AUTH-NF3
 }
 
+/** `ForgotPasswordRequest` de `api/openapi-mobile.yaml` (AUTH-R9). */
+@Serializable
+data class ForgotPasswordRequestDto(val email: String) {
+    override fun toString() = "ForgotPasswordRequestDto()" // AUTH-NF3
+}
+
+/** `VerifyResetCodeRequest` de `api/openapi-mobile.yaml` (AUTH-R9). */
+@Serializable
+data class VerifyResetCodeRequestDto(val email: String, val code: String) {
+    override fun toString() = "VerifyResetCodeRequestDto(code=******)" // AUTH-NF3
+}
+
+/** `ResetTokenResponse` de `api/openapi-mobile.yaml` (AUTH-R9). */
+@Serializable
+data class ResetTokenDto(val resetToken: String, val expiresIn: Long) {
+    override fun toString() = "ResetTokenDto(expiresIn=$expiresIn)" // AUTH-NF3
+}
+
+/** `ResetPasswordRequest` de `api/openapi-mobile.yaml` (AUTH-R9, R10). */
+@Serializable
+data class ResetPasswordRequestDto(val resetToken: String, val newPassword: String) {
+    override fun toString() = "ResetPasswordRequestDto()" // AUTH-NF3
+}
+
 /** `GoogleLoginRequest` de `api/openapi-mobile.yaml` (AUTH-R3). */
 @Serializable
 data class GoogleLoginRequestDto(

@@ -11,5 +11,7 @@ public enum RevocationReason {
     /** El usuario cerró sesión (AUTH-R8). */
     LOGOUT,
     /** Se vinculó Google o Apple a una cuenta con el email sin verificar: se cierran sus sesiones (AUTH-R3). */
-    ACCOUNT_CLAIMED
+    ACCOUNT_CLAIMED,
+    /** El socio definió una contraseña nueva con el código de recuperación: se cierran todas sus sesiones (AUTH-R10). */
+    PASSWORD_RESET
 }

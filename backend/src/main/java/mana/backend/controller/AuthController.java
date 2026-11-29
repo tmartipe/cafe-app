@@ -4,14 +4,19 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.util.UUID;
 import mana.backend.dto.AuthSessionResponse;
+import mana.backend.dto.ForgotPasswordRequest;
 import mana.backend.dto.GoogleLoginRequest;
 import mana.backend.dto.LoginRequest;
 import mana.backend.dto.RefreshTokenRequest;
 import mana.backend.dto.RegisterRequest;
+import mana.backend.dto.ResetPasswordRequest;
+import mana.backend.dto.ResetTokenResponse;
 import mana.backend.dto.TokenPairResponse;
 import mana.backend.dto.VerifyEmailRequest;
+import mana.backend.dto.VerifyResetCodeRequest;
 import mana.backend.service.EmailVerificationService;
 import mana.backend.service.LoginService;
+import mana.backend.service.PasswordResetService;
 import mana.backend.service.RegistrationService;
 import mana.backend.service.SocialLoginService;
 import mana.backend.service.TokenService;
@@ -34,18 +39,21 @@ class AuthController {
     private final EmailVerificationService emailVerification;
     private final SocialLoginService socialLogin;
     private final LoginService login;
+    private final PasswordResetService passwordReset;
 
     AuthController(
             TokenService tokens,
             RegistrationService registration,
             EmailVerificationService emailVerification,
             SocialLoginService socialLogin,
-            LoginService login) {
+            LoginService login,
+            PasswordResetService passwordReset) {
         this.tokens = tokens;
         this.registration = registration;
         this.emailVerification = emailVerification;
         this.socialLogin = socialLogin;
         this.login = login;
+        this.passwordReset = passwordReset;
     }
 
     /** {@code register} (AUTH-R1, R2, R25). Sin bearer. */
@@ -81,6 +89,26 @@ class AuthController {
     @ResponseStatus(HttpStatus.ACCEPTED)
     void resendVerificationEmail(@AuthenticationPrincipal Jwt jwt) {
         emailVerification.resend(userId(jwt));
+    }
+
+    /** {@code forgotPassword} (AUTH-R9, R9b): siempre {@code 202}, exista o no el email. Sin bearer. */
+    @PostMapping("/password/forgot")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    void forgotPassword(@Valid @RequestBody ForgotPasswordRequest request, HttpServletRequest http) {
+        passwordReset.forgot(request.email(), http.getRemoteAddr());
+    }
+
+    /** {@code verifyPasswordResetCode} (AUTH-R9): código → {@code resetToken} de 10 minutos. Sin bearer. */
+    @PostMapping("/password/reset/verify")
+    ResetTokenResponse verifyPasswordResetCode(@Valid @RequestBody VerifyResetCodeRequest request) {
+        return ResetTokenResponse.from(passwordReset.verify(request.email(), request.code()));
+    }
+
+    /** {@code resetPassword} (AUTH-R9, R10): contraseña nueva; revoca todas las sesiones. Sin bearer. */
+    @PostMapping("/password/reset")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        passwordReset.reset(request.resetToken(), request.newPassword());
     }
 
     /** {@code refreshTokens}: rota el refresh token (AUTH-R6). No requiere bearer. */

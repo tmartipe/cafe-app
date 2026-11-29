@@ -22,6 +22,9 @@ class SecurityConfig {
         "/api/mobile/v1/app-config",
         "/api/mobile/v1/auth/register",
         "/api/mobile/v1/auth/login",
+        "/api/mobile/v1/auth/password/forgot",
+        "/api/mobile/v1/auth/password/reset/verify",
+        "/api/mobile/v1/auth/password/reset",
         "/api/mobile/v1/auth/oauth/google",
         "/api/mobile/v1/auth/refresh"};
 

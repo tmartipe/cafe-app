@@ -28,7 +28,8 @@ import org.springframework.transaction.annotation.Transactional;
  * Códigos de 6 dígitos para verificar el email y recuperar la contraseña (AUTH-R2, R9).
  *
  * <p>Se generan con {@link SecureRandom} y se guarda solo un HMAC-SHA256 con {@code CODE_PEPPER}
- * (AUTH-NF2). Cada código vence en {@code mana.auth.verification-code-ttl} (30 min), admite 5 intentos y
+ * (AUTH-NF2). Cada código vence en {@code mana.auth.verification-code-ttl} (30 min) o, si es de recuperación,
+ * en {@code mana.auth.reset-code-ttl} (15 min); admite 5 intentos y
  * emitir uno nuevo invalida el anterior.
  */
 @Service
@@ -56,7 +57,7 @@ public class VerificationCodeService {
         Instant now = clock.instant();
         String code = "%06d".formatted(RANDOM.nextInt(1_000_000));
         codes.consumeActive(userId, purpose, now);
-        codes.insert(UuidV7.generate(now), userId, purpose, hash(userId, purpose, code), now.plus(properties.verificationCodeTtl()), now);
+        codes.insert(UuidV7.generate(now), userId, purpose, hash(userId, purpose, code), now.plus(ttl(purpose)), now);
         return code;
     }
 
@@ -113,5 +114,9 @@ public class VerificationCodeService {
             return Secrets.randomBytes(32);
         }
         return configured.getBytes(StandardCharsets.UTF_8);
+    }
+
+    private java.time.Duration ttl(VerificationPurpose purpose) {
+        return purpose == VerificationPurpose.RESET_PASSWORD ? properties.resetCodeTtl() : properties.verificationCodeTtl();
     }
 }

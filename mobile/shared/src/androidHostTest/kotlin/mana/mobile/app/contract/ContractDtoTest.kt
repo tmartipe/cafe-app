@@ -6,11 +6,15 @@ import kotlin.test.assertTrue
 import mana.mobile.app.data.remote.dto.AppConfigDto
 import mana.mobile.app.data.remote.dto.AuthSessionDto
 import mana.mobile.app.data.remote.dto.DeviceDto
+import mana.mobile.app.data.remote.dto.ForgotPasswordRequestDto
 import mana.mobile.app.data.remote.dto.GoogleLoginRequestDto
 import mana.mobile.app.data.remote.dto.LoginRequestDto
 import mana.mobile.app.data.remote.dto.MemberSummaryDto
 import mana.mobile.app.data.remote.dto.RefreshTokenRequestDto
 import mana.mobile.app.data.remote.dto.RegisterRequestDto
+import mana.mobile.app.data.remote.dto.ResetPasswordRequestDto
+import mana.mobile.app.data.remote.dto.ResetTokenDto
+import mana.mobile.app.data.remote.dto.VerifyResetCodeRequestDto
 import mana.mobile.app.data.remote.dto.VerifyEmailRequestDto
 import mana.mobile.app.data.remote.dto.TokenPairDto
 import mana.mobile.app.data.remote.dto.FeaturesDto
@@ -151,6 +155,43 @@ class ContractDtoTest {
             dto.copy(device = dto.device.copy(model = "Pixel 8")),
             Contract.MOBILE,
             "LoginRequest",
+        )
+    }
+
+    // ---------------------------------------------------------------- recuperación de contraseña (SCRUM-51)
+
+    @Test
+    fun forgotPasswordRequestMatchesTheContract() {
+        val dto = Contract.decode(ForgotPasswordRequestDto.serializer(), Contract.requestExample(Contract.MOBILE, "forgotPassword"))
+
+        Contract.assertConforms(ForgotPasswordRequestDto.serializer(), dto, Contract.MOBILE, "ForgotPasswordRequest")
+    }
+
+    @Test
+    fun verifyResetCodeRequestMatchesTheContract() {
+        val dto = Contract.decode(
+            VerifyResetCodeRequestDto.serializer(),
+            Contract.requestExample(Contract.MOBILE, "verifyPasswordResetCode"),
+        )
+
+        Contract.assertConforms(VerifyResetCodeRequestDto.serializer(), dto, Contract.MOBILE, "VerifyResetCodeRequest")
+    }
+
+    @Test
+    fun resetTokenResponseExampleDecodes() {
+        val dto = Contract.decode(ResetTokenDto.serializer(), Contract.responseExample(Contract.MOBILE, "verifyPasswordResetCode", "200"))
+
+        assertEquals(600L, dto.expiresIn)
+        Contract.assertConforms(ResetTokenDto.serializer(), dto, Contract.MOBILE, "ResetTokenResponse")
+    }
+
+    @Test
+    fun resetPasswordRequestConformsToSchema() {
+        Contract.assertConforms(
+            ResetPasswordRequestDto.serializer(),
+            ResetPasswordRequestDto(resetToken = "eyJ.x.y", newPassword = "una-contraseña-nueva"),
+            Contract.MOBILE,
+            "ResetPasswordRequest",
         )
     }
 

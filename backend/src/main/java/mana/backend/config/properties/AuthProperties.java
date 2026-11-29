@@ -22,4 +22,6 @@ public record AuthProperties(
         String memberSecretKey,
         String codePepper,
         @NotNull Duration verificationCodeTtl,
+        @NotNull Duration resetCodeTtl,
+        @NotNull Duration resetTokenTtl,
         boolean devKeys) {}

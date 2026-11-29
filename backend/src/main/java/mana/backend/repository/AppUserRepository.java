@@ -94,6 +94,14 @@ public class AppUserRepository {
                 """, termsVersion, OffsetDateTime.ofInstant(now, ZoneOffset.UTC), id, termsVersion);
     }
 
+    /**
+     * AUTH-R9/R10: contraseña nueva tras la recuperación. Recibir el código demostró ser dueño del email, así que
+     * también queda verificado.
+     */
+    public void resetPassword(UUID id, String passwordHash) {
+        jdbc.update("UPDATE app_user SET password_hash = ?, email_verified = TRUE WHERE id = ?", passwordHash, id);
+    }
+
     /** Marca el email como verificado. Devuelve {@code false} si ya lo estaba. */
     public boolean markEmailVerified(UUID id) {
         return jdbc.update("UPDATE app_user SET email_verified = TRUE WHERE id = ? AND email_verified = FALSE", id) == 1;

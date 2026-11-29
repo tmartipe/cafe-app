@@ -21,6 +21,7 @@ import kotlinx.coroutines.launch
 import mana.mobile.app.data.auth.rememberGoogleSignIn
 import mana.mobile.app.presentation.login.LoginViewModel
 import mana.mobile.app.presentation.register.RegisterViewModel
+import mana.mobile.app.presentation.reset.PasswordResetViewModel
 import mana.mobile.app.presentation.root.RootUiState
 import mana.mobile.app.presentation.root.RootViewModel
 import mana.mobile.app.presentation.root.WelcomeOptions
@@ -34,12 +35,15 @@ import mana.mobile.app.resources.error_network
 import mana.mobile.app.resources.google_no_accounts
 import mana.mobile.app.resources.google_rejected
 import mana.mobile.app.resources.register_terms_outdated
+import mana.mobile.app.resources.reset_done
 import mana.mobile.app.resources.verify_done
 import mana.mobile.app.ui.home.ProvisionalHomeScreen
 import mana.mobile.app.ui.login.LoginActions
 import mana.mobile.app.ui.login.LoginScreen
 import mana.mobile.app.ui.register.RegisterActions
 import mana.mobile.app.ui.register.RegisterScreen
+import mana.mobile.app.ui.reset.PasswordResetActions
+import mana.mobile.app.ui.reset.PasswordResetScreen
 import mana.mobile.app.ui.startup.ForceUpdateScreen
 import mana.mobile.app.ui.startup.SplashScreen
 import mana.mobile.app.ui.theme.ManaTheme
@@ -57,6 +61,7 @@ private object Routes {
     const val WELCOME = "welcome"
     const val REGISTER = "register"
     const val LOGIN = "login"
+    const val RESET_PASSWORD = "reset-password"
     const val VERIFY_EMAIL = "verify-email"
     const val HOME = "home"
 }
@@ -153,9 +158,31 @@ private fun LoggedOutNavigation(root: RootViewModel, showMessage: (suspend () ->
                     onEmailChange = viewModel::onEmailChange,
                     onPasswordChange = viewModel::onPasswordChange,
                     onSubmit = viewModel::submit,
-                    onForgotPassword = comingSoon, // SCRUM-32
+                    onForgotPassword = { nav.navigate(Routes.RESET_PASSWORD) },
                     onRegister = { nav.navigate(Routes.REGISTER) { popUpTo(Routes.WELCOME) } },
                     onBack = { nav.popBackStack() },
+                ),
+            )
+        }
+        composable(Routes.RESET_PASSWORD) {
+            val viewModel: PasswordResetViewModel = koinViewModel()
+            val reset by viewModel.state.collectAsStateWithLifecycle()
+            LaunchedEffect(reset.done) {
+                if (reset.done) {
+                    showMessage { getString(Res.string.reset_done) }
+                    nav.popBackStack() // vuelve al login
+                }
+            }
+            PasswordResetScreen(
+                state = reset,
+                actions = PasswordResetActions(
+                    onEmailChange = viewModel::onEmailChange,
+                    onCodeChange = viewModel::onCodeChange,
+                    onNewPasswordChange = viewModel::onNewPasswordChange,
+                    onRequestCode = viewModel::requestCode,
+                    onSubmitCode = viewModel::submitCode,
+                    onSubmitNewPassword = viewModel::submitNewPassword,
+                    onBack = { if (!viewModel.back()) nav.popBackStack() },
                 ),
             )
         }

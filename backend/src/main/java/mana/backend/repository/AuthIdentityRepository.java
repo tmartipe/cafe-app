@@ -23,6 +23,12 @@ public class AuthIdentityRepository {
                 .findFirst();
     }
 
+    /** Proveedores vinculados a la cuenta, para explicar con cuál inicia sesión (AUTH-R9b). */
+    public java.util.List<AuthProvider> providersOf(UUID userId) {
+        return jdbc.queryForList("SELECT provider FROM auth_identity WHERE user_id = ? ORDER BY provider", String.class, userId)
+                .stream().map(AuthProvider::valueOf).toList();
+    }
+
     /** Vincula el proveedor a la cuenta. Si ya estaba vinculado (otro request en paralelo), no hace nada. */
     public void link(AuthProvider provider, String subject, UUID userId) {
         jdbc.update("""
