@@ -9,6 +9,7 @@ import mana.mobile.app.data.local.SessionStore
 import mana.mobile.app.data.local.SessionUser
 import mana.mobile.app.data.local.StoredSession
 import mana.mobile.app.data.remote.AuthApi
+import mana.mobile.app.data.remote.LogoutResult
 import mana.mobile.app.data.remote.RefreshResult
 import mana.mobile.app.data.remote.dto.AuthSessionDto
 
@@ -44,6 +45,7 @@ class SessionRepository(
 
     /** Un solo refresh en vuelo a la vez, aunque fallen varios requests juntos. */
     private val refreshMutex = Mutex()
+    private val logoutMutex = Mutex()
 
     /** Lee la sesión guardada. Se llama una vez en el splash. */
     fun restore() {
@@ -97,7 +99,29 @@ class SessionRepository(
         }
     }
 
-    /** Borra la sesión local. El logout en el backend (AUTH-R8) se suma en SCRUM-53. */
+    /**
+     * "Cerrar sesión" (AUTH-R8): borra los tokens y los datos locales del socio enseguida (la app vuelve a la
+     * bienvenida aunque no haya conexión) y después avisa al backend. Si no se pudo, el refresh token queda
+     * guardado para reintentar con [retryPendingLogouts].
+     */
+    suspend fun signOut() {
+        val refreshToken = store.load()?.refreshToken
+        clear()
+        if (refreshToken != null) {
+            logoutMutex.withLock { store.savePendingLogouts(store.pendingLogouts() + refreshToken) }
+        }
+        retryPendingLogouts()
+    }
+
+    /** Reintenta los cierres de sesión que quedaron sin confirmar. Se llama al abrir la app y al cerrar sesión. */
+    suspend fun retryPendingLogouts() = logoutMutex.withLock {
+        val pending = store.pendingLogouts()
+        if (pending.isEmpty()) return@withLock
+        val stillPending = pending.filter { authApi.logout(it) == LogoutResult.FAILED }
+        store.savePendingLogouts(stillPending)
+    }
+
+    /** Borra la sesión local sin avisar al backend (por ejemplo, cuando el backend ya la rechazó). */
     fun clear() {
         store.clear()
         _state.value = SessionState.LoggedOut

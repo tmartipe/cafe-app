@@ -59,8 +59,8 @@
 - [x] Mobile: email → código → nueva contraseña → R9 · SCRUM-51
 
 ### Cerrar sesión — SCRUM-33
-- [ ] Backend: logout → R8 · SCRUM-52
-- [ ] Mobile: cerrar sesión y limpiar datos locales → R8 · SCRUM-53
+- [x] Backend: logout → R8 · SCRUM-52
+- [x] Mobile: cerrar sesión y limpiar datos locales → R8 · SCRUM-53
 
 ### Verificación
 - [ ] Test E2E del flujo de autenticación en Android → R0–R10 · SCRUM-35

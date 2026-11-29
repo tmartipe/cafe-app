@@ -117,6 +117,13 @@ class AuthController {
         return TokenPairResponse.from(tokens.refresh(request.refreshToken()));
     }
 
+    /** {@code logout} (AUTH-R8): idempotente; sin bearer, así funciona con el access token vencido. */
+    @PostMapping("/logout")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void logout(@Valid @RequestBody RefreshTokenRequest request) {
+        tokens.logout(request.refreshToken());
+    }
+
     private static UUID userId(Jwt jwt) {
         return UUID.fromString(jwt.getSubject());
     }

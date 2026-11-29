@@ -3,6 +3,7 @@ package mana.mobile.app.data.session
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.engine.mock.respond
+import io.ktor.client.engine.mock.toByteArray
 import io.ktor.client.request.HttpRequestData
 import io.ktor.client.request.HttpResponseData
 import io.ktor.client.request.get
@@ -13,6 +14,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.test.runTest
@@ -41,9 +43,15 @@ class SessionRepositoryTest {
         var refreshCalls = 0
         var validAccessToken = "access-2"
         val requests = mutableListOf<String>()
+        var logoutStatus = HttpStatusCode.NoContent
+        val logoutBodies = mutableListOf<String>()
 
-        fun handle(scope: MockRequestHandleScope, request: HttpRequestData): HttpResponseData = with(scope) {
+        suspend fun handle(scope: MockRequestHandleScope, request: HttpRequestData): HttpResponseData = with(scope) {
             requests += request.url.encodedPath
+            if (request.url.encodedPath.endsWith("/auth/logout")) {
+                logoutBodies += request.body.toByteArray().decodeToString()
+                return respond("", logoutStatus)
+            }
             if (request.url.encodedPath.endsWith("/auth/refresh")) {
                 refreshCalls++
                 if (refreshStatus != HttpStatusCode.OK) {
@@ -163,5 +171,38 @@ class SessionRepositoryTest {
         assertEquals(SessionTokens("access-2", "rt_2"), first)
         assertEquals(first, second)
         assertEquals(1, backend.refreshCalls)
+    }
+
+    @Test
+    fun signOutClearsTheSessionAndRevokesItInTheBackend() = runTest {
+        val backend = FakeBackend()
+        val (repository, store, _) = setUp(backend)
+        repository.restore()
+
+        repository.signOut()
+
+        assertEquals(SessionState.LoggedOut, repository.state.value)
+        assertNull(store.load())
+        assertEquals(1, backend.logoutBodies.size)
+        assertTrue(backend.logoutBodies.single().contains("\"refreshToken\":\"rt_1\""))
+        assertEquals(emptyList(), store.pendingLogouts())
+    }
+
+    @Test
+    fun signOutWithoutConnectionIsRetriedLater() = runTest {
+        val backend = FakeBackend().apply { logoutStatus = HttpStatusCode.ServiceUnavailable }
+        val (repository, store, _) = setUp(backend)
+        repository.restore()
+
+        repository.signOut()
+
+        assertEquals(SessionState.LoggedOut, repository.state.value, "la app sale aunque el backend no responda")
+        assertEquals(listOf("rt_1"), store.pendingLogouts())
+
+        backend.logoutStatus = HttpStatusCode.NoContent
+        repository.retryPendingLogouts()
+
+        assertEquals(2, backend.logoutBodies.size)
+        assertEquals(emptyList(), store.pendingLogouts())
     }
 }

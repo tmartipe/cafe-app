@@ -26,7 +26,8 @@ class SecurityConfig {
         "/api/mobile/v1/auth/password/reset/verify",
         "/api/mobile/v1/auth/password/reset",
         "/api/mobile/v1/auth/oauth/google",
-        "/api/mobile/v1/auth/refresh"};
+        "/api/mobile/v1/auth/refresh",
+        "/api/mobile/v1/auth/logout"};
 
     @Bean
     SecurityFilterChain defaultSecurityFilterChain(HttpSecurity http, ProblemSecurityHandlers problemHandlers)

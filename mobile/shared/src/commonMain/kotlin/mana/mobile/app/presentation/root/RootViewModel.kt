@@ -30,7 +30,10 @@ class RootViewModel(
             .stateIn(viewModelScope, SharingStarted.Eagerly, RootUiState.Loading)
 
     init {
-        viewModelScope.launch { session.restore() }
+        viewModelScope.launch {
+            session.restore()
+            session.retryPendingLogouts() // AUTH-R8: cierres de sesión que quedaron sin conexión
+        }
         viewModelScope.launch { decision.value = fetchDecision() }
     }
 
@@ -42,8 +45,8 @@ class RootViewModel(
     private suspend fun fetchDecision(): StartupDecision =
         StartupDecision.from(appConfig.appVersion, api.fetch().getOrNull())
 
-    /** Botón "Cerrar sesión" del home provisorio. */
+    /** Botón "Cerrar sesión" del home provisorio (AUTH-R8). */
     fun signOut() {
-        session.clear()
+        viewModelScope.launch { session.signOut() }
     }
 }

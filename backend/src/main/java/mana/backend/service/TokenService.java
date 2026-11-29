@@ -113,6 +113,22 @@ public class TokenService {
         return rotate(current, now);
     }
 
+    /**
+     * Cierra la sesión del dispositivo (AUTH-R8): revoca la familia del refresh token, y con ella el
+     * {@code member_secret} de ese dispositivo. Revocar la familia (no solo la sesión) cubre el reintento de un
+     * cierre sin conexión con un token que mientras tanto se rotó. Idempotente: un token desconocido o ya revocado
+     * no hace nada. El token de push se da de baja acá cuando exista el módulo de notificaciones (07).
+     */
+    @Transactional
+    public void logout(String refreshToken) {
+        sessions.findByRefreshHashForUpdate(Secrets.sha256Hex(refreshToken)).ifPresent(found -> {
+            int revoked = sessions.revokeFamily(found.session().tokenFamily(), RevocationReason.LOGOUT, clock.instant());
+            if (revoked > 0) {
+                log.info("Logout de la cuenta {}: {} sesión(es) revocada(s)", found.session().userId(), revoked);
+            }
+        });
+    }
+
     /** Si el token fue rotado hace menos de la gracia, la sesión que lo reemplazó (si sigue activa). */
     private Optional<SessionWithUser> graceSuccessor(DeviceSession session, Instant now) {
         if (session.revokedReason() != RevocationReason.ROTATED
