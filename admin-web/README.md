@@ -13,5 +13,4 @@ npm test
 - El layout consulta `GET /bff/session`: sin sesión lleva a `/login`; con sesión muestra el nombre y el rol del staff y "Cerrar sesión" (manda el `X-CSRF-Token`).
 - En local entrás con `admin@mana.local` / `cambiar-en-el-primer-login` (lo crea el backend al arrancar).
 
-## Pendiente
-- Cambio de contraseña obligatorio: SCRUM-62. Mientras tanto, una cuenta con "debe cambiar la contraseña" ve solo un aviso.
+- Cambio de contraseña obligatorio (SCRUM-62, AUTH-R22): mientras el staff tenga "debe cambiar la contraseña", el layout muestra solo esa pantalla. Al guardar, el BFF guarda los tokens nuevos y aparece el panel sin volver a iniciar sesión.

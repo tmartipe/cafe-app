@@ -1,4 +1,4 @@
-import type { StaffLoginRequest, StaffSession, StaffUser, TokenPair } from "./api-types.js";
+import type { ChangePasswordRequest, StaffLoginRequest, StaffSession, StaffUser, TokenPair } from "./api-types.js";
 
 /** Respuesta del backend tal como llegó, para reenviarla sin cambios si es un error (contrato del BFF). */
 export type BackendResponse<T> =
@@ -25,6 +25,10 @@ export class BackendClient {
 
   async logout(refreshToken: string, clientIp: string): Promise<void> {
     await this.post<undefined>("/auth/logout", { refreshToken }, clientIp);
+  }
+
+  changePassword(body: ChangePasswordRequest, accessToken: string, clientIp: string): Promise<BackendResponse<TokenPair>> {
+    return this.post<TokenPair>("/auth/password/change", body, clientIp, accessToken);
   }
 
   me(accessToken: string, clientIp: string): Promise<BackendResponse<StaffUser>> {

@@ -34,6 +34,20 @@ const LoginBody = z.object({
   password: z.string().min(1).max(128),
 });
 
+const ChangePasswordBody = z.object({
+  currentPassword: z.string().min(1).max(128),
+  newPassword: z.string().min(8).max(128),
+});
+
+function validationProblem(reply: FastifyReply, error: z.ZodError) {
+  const errors = error.issues.map((issue) => ({
+    field: String(issue.path[0] ?? ""),
+    code: issue.code === "invalid_type" ? "REQUIRED" : issue.code === "too_small" ? "TOO_SHORT" : "INVALID_FORMAT",
+    message: issue.message,
+  }));
+  return sendProblem(reply, 400, "VALIDATION_FAILED", "Revisá los datos ingresados", errors);
+}
+
 /**
  * Arma la app de Fastify. Separado de server.ts para poder testearla con `inject` sin abrir puertos.
  *
@@ -42,6 +56,7 @@ const LoginBody = z.object({
  * - POST /bff/login    → crea la sesión y la cookie (AUTH-R21)
  * - GET  /bff/session  → staff logueado y token CSRF
  * - POST /bff/logout   → revoca el refresh token, destruye la sesión y borra la cookie (AUTH-R24)
+ * - POST /bff/password/change → cambia la contraseña y guarda en la sesión los tokens nuevos (AUTH-R22)
  * - /bff/api/*         → proxy a /api/admin/v1/* con el JWT del staff, X-BFF-Key y X-Forwarded-For (AUTH-R26, R27)
  *
  * Todo método distinto de GET con sesión exige el header X-CSRF-Token (AUTH-R23).
@@ -117,14 +132,7 @@ export async function buildApp(config: Config, options: AppOptions = {}): Promis
 
   app.post("/bff/login", async (request, reply) => {
     const parsed = LoginBody.safeParse(request.body);
-    if (!parsed.success) {
-      const errors = parsed.error.issues.map((issue) => ({
-        field: String(issue.path[0] ?? ""),
-        code: issue.code === "invalid_type" ? "REQUIRED" : "INVALID_FORMAT",
-        message: issue.message,
-      }));
-      return sendProblem(reply, 400, "VALIDATION_FAILED", "Revisá los datos ingresados", errors);
-    }
+    if (!parsed.success) return validationProblem(reply, parsed.error);
     let result: Awaited<ReturnType<BackendClient["login"]>>;
     try {
       result = await backend.login(parsed.data, request.ip);
@@ -175,6 +183,34 @@ export async function buildApp(config: Config, options: AppOptions = {}): Promis
     }
     clearCookie(reply);
     return reply.code(204).send();
+  });
+
+  app.post("/bff/password/change", async (request, reply) => {
+    const session = request.bffSession;
+    if (!session) return Problems.unauthenticated(clearCookie(reply));
+    if (!csrfOk(request, session)) return Problems.csrfInvalid(reply);
+    const parsed = ChangePasswordBody.safeParse(request.body);
+    if (!parsed.success) return validationProblem(reply, parsed.error);
+
+    let result: Awaited<ReturnType<BackendClient["changePassword"]>>;
+    try {
+      const fresh = await ensureFresh(session, request.ip);
+      if (!fresh) return Problems.unauthenticated(clearCookie(reply));
+      result = await backend.changePassword(parsed.data, fresh.accessToken, request.ip);
+    } catch (err) {
+      request.log.error({ err }, "No se pudo cambiar la contraseña en el backend");
+      return Problems.backendUnavailable(reply);
+    }
+    if (!result.ok) {
+      return reply.code(result.status).type(result.contentType).send(result.body);
+    }
+    // El backend rotó la sesión: los tokens viejos ya no sirven y los nuevos no tienen la restricción.
+    session.accessToken = result.body.accessToken;
+    session.refreshToken = result.body.refreshToken;
+    session.accessExpiresAt = now() + result.body.expiresIn * 1000;
+    session.user = { ...session.user, mustChangePassword: false };
+    await store.set(session);
+    return { user: session.user };
   });
 
   await app.register(httpProxy, {

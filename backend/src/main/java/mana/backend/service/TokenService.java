@@ -87,7 +87,7 @@ public class TokenService {
      * 7 días del login sin importar cuánto se use, y a las 12 h sin uso (se controla al refrescar).
      */
     @Transactional
-    public IssuedTokens issueStaffSession(UUID userId, UserRole role) {
+    public IssuedTokens issueStaffSession(UUID userId, UserRole role, boolean mustChangePassword) {
         if (role == UserRole.CUSTOMER) {
             throw new IllegalArgumentException("Las sesiones del admin son solo para staff (constitution P8)");
         }
@@ -95,7 +95,7 @@ public class TokenService {
         DeviceSession session = new DeviceSession(
                 UuidV7.generate(now), userId, SessionClient.ADMIN, null, null, null, UuidV7.generate(now), null,
                 now, now, now.plus(properties.staffMaxTtl()), null, null, null);
-        return store(session, role);
+        return store(session, role, mustChangePassword);
     }
 
     /** Rota un refresh token de la app mobile (AUTH-R6). Un token de staff no sirve acá, ni al revés. */
@@ -156,6 +156,24 @@ public class TokenService {
         });
     }
 
+    /**
+     * AUTH-R10, R22: después de cambiar la contraseña, rota la sesión actual del staff (tokens nuevos, ya sin la
+     * restricción) y revoca todas las demás sesiones del usuario.
+     *
+     * @throws ApiException {@code 401 AUTH_UNAUTHENTICATED} si la sesión del access token ya no está activa
+     */
+    @Transactional
+    public IssuedTokens reissueAfterPasswordChange(UUID userId, UUID sessionId) {
+        Instant now = clock.instant();
+        SessionWithUser current = sessions.findByIdForUpdate(sessionId)
+                .filter(found -> found.session().userId().equals(userId) && found.session().isActive(now))
+                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, ErrorCodes.AUTH_UNAUTHENTICATED));
+        int revoked = sessions.revokeAllForUserExceptFamily(
+                userId, current.session().tokenFamily(), RevocationReason.PASSWORD_CHANGED, now);
+        log.info("Contraseña cambiada por la cuenta {}: {} otras sesiones revocadas", userId, revoked);
+        return rotate(current, now);
+    }
+
     /** Si el token fue rotado hace menos de la gracia, la sesión que lo reemplazó (si sigue activa). */
     private Optional<SessionWithUser> graceSuccessor(DeviceSession session, Instant now) {
         if (session.revokedReason() != RevocationReason.ROTATED
@@ -177,14 +195,19 @@ public class TokenService {
                 now, now, expiresAt, null, null, null);
 
         sessions.markRotated(old.id(), next.id(), now); // antes del insert: índice único por instalación
-        return store(next, current.role());
+        return store(next, current.role(), current.mustChangePassword());
     }
 
     private IssuedTokens store(DeviceSession session, UserRole role) {
+        return store(session, role, false);
+    }
+
+    private IssuedTokens store(DeviceSession session, UserRole role, boolean mustChangePassword) {
         String refreshToken = REFRESH_PREFIX + Secrets.base64Url(Secrets.randomBytes(REFRESH_BYTES));
         sessions.insert(session, Secrets.sha256Hex(refreshToken));
         String audience = session.client() == SessionClient.ADMIN ? AccessTokenIssuer.ADMIN_AUDIENCE : AccessTokenIssuer.MOBILE_AUDIENCE;
-        String accessToken = accessTokens.issue(session.userId(), role, session.id(), audience);
+        boolean passwordChange = session.client() == SessionClient.ADMIN && mustChangePassword;
+        String accessToken = accessTokens.issue(session.userId(), role, session.id(), audience, passwordChange);
         return new IssuedTokens(accessToken, refreshToken, accessTokens.ttlSeconds());
     }
 

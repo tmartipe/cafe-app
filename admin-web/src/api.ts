@@ -64,3 +64,14 @@ export async function logout(csrfToken: string): Promise<void> {
   const res = await request("/bff/logout", { method: "POST", headers: { "X-CSRF-Token": csrfToken } });
   if (!res.ok && res.status !== 401) throw await toApiError(res);
 }
+
+/** AUTH-R22: el BFF guarda los tokens nuevos; acá vuelve el staff ya sin "debe cambiar la contraseña". */
+export async function changePassword(csrfToken: string, currentPassword: string, newPassword: string): Promise<StaffUser> {
+  const res = await request("/bff/password/change", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken },
+    body: JSON.stringify({ currentPassword, newPassword }),
+  });
+  if (!res.ok) throw await toApiError(res);
+  return ((await res.json()) as { user: StaffUser }).user;
+}

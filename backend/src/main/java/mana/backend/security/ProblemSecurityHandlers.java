@@ -40,6 +40,11 @@ class ProblemSecurityHandlers implements AuthenticationEntryPoint, AccessDeniedH
         write(request, response, 403, ErrorCodes.FORBIDDEN);
     }
 
+    /** AUTH-R22: {@code 403 AUTH_PASSWORD_CHANGE_REQUIRED}. */
+    void passwordChangeRequired(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        write(request, response, 403, ErrorCodes.AUTH_PASSWORD_CHANGE_REQUIRED);
+    }
+
     private void write(HttpServletRequest request, HttpServletResponse response, int status, String code)
             throws IOException {
         String title = messages.title(code, RequestContextUtils.getLocale(request));

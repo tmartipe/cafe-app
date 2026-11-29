@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { fetchSession, login, logout, type BffSessionInfo } from "./api";
+import { changePassword, fetchSession, login, logout, type BffSessionInfo } from "./api";
 
 export const SESSION_QUERY_KEY = ["bff-session"] as const;
 
@@ -25,5 +25,15 @@ export function useLogout() {
       client.setQueryData<BffSessionInfo | null>(SESSION_QUERY_KEY, null);
       client.removeQueries({ predicate: (query) => query.queryKey[0] !== SESSION_QUERY_KEY[0] });
     },
+  });
+}
+
+export function useChangePassword() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { csrfToken: string; currentPassword: string; newPassword: string }) =>
+      changePassword(input.csrfToken, input.currentPassword, input.newPassword),
+    onSuccess: (user) =>
+      client.setQueryData<BffSessionInfo | null>(SESSION_QUERY_KEY, (current) => (current ? { ...current, user } : current)),
   });
 }

@@ -22,7 +22,7 @@ import org.springframework.stereotype.Repository;
 public class DeviceSessionRepository {
 
     private static final String SELECT_WITH_USER = """
-            SELECT s.*, u.role AS user_role, u.status AS user_status
+            SELECT s.*, u.role AS user_role, u.status AS user_status, u.must_change_password AS user_must_change_password
             FROM device_session s JOIN app_user u ON u.id = s.user_id
             """;
 
@@ -78,6 +78,14 @@ public class DeviceSessionRepository {
                 """, utc(now), reason.name(), userId);
     }
 
+    /** AUTH-R10: revoca las sesiones activas del usuario salvo la familia de la sesión actual. */
+    public int revokeAllForUserExceptFamily(UUID userId, UUID keepFamily, RevocationReason reason, Instant now) {
+        return jdbc.update("""
+                UPDATE device_session SET revoked_at = ?, revoked_reason = ?
+                WHERE user_id = ? AND token_family <> ? AND revoked_at IS NULL
+                """, utc(now), reason.name(), userId, keepFamily);
+    }
+
     /** AUTH-R25: revoca la sesión activa del usuario en esa instalación, si hay una. */
     public int revokeActiveForInstallation(UUID userId, UUID installationId, Instant now) {
         return jdbc.update("""
@@ -114,9 +122,10 @@ public class DeviceSessionRepository {
                 reason == null ? null : RevocationReason.valueOf(reason),
                 rs.getObject("replaced_by", UUID.class));
         return new SessionWithUser(
-                session, UserRole.valueOf(rs.getString("user_role")), UserStatus.valueOf(rs.getString("user_status")));
+                session, UserRole.valueOf(rs.getString("user_role")), UserStatus.valueOf(rs.getString("user_status")),
+                rs.getBoolean("user_must_change_password"));
     };
 
-    /** Sesión junto con el rol y el estado actuales de su usuario. */
-    public record SessionWithUser(DeviceSession session, UserRole role, UserStatus status) {}
+    /** Sesión junto con el rol, el estado y si tiene que cambiar la contraseña (AUTH-R22), actuales de su usuario. */
+    public record SessionWithUser(DeviceSession session, UserRole role, UserStatus status, boolean mustChangePassword) {}
 }

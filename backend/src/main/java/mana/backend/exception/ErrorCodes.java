@@ -30,6 +30,9 @@ public final class ErrorCodes {
     public static final String AUTH_OAUTH_TOKEN_INVALID = "AUTH_OAUTH_TOKEN_INVALID";
     public static final String AUTH_ACCOUNT_DISABLED = "AUTH_ACCOUNT_DISABLED";
     public static final String AUTH_RESET_TOKEN_INVALID = "AUTH_RESET_TOKEN_INVALID";
+    public static final String AUTH_PASSWORD_CHANGE_REQUIRED = "AUTH_PASSWORD_CHANGE_REQUIRED";
+    public static final String AUTH_CURRENT_PASSWORD_INVALID = "AUTH_CURRENT_PASSWORD_INVALID";
+    public static final String AUTH_PASSWORD_REUSED = "AUTH_PASSWORD_REUSED";
 
     /** Motivos de {@link FieldErrorView#code()} (contrato: {@code FieldError.code}). */
     public static final String FIELD_REQUIRED = "REQUIRED";

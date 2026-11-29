@@ -15,5 +15,7 @@ public enum RevocationReason {
     /** El socio definió una contraseña nueva con el código de recuperación: se cierran todas sus sesiones (AUTH-R10). */
     PASSWORD_RESET,
     /** Sesión de staff sin uso durante 12 h (AUTH-R23). */
-    IDLE_TIMEOUT
+    IDLE_TIMEOUT,
+    /** El usuario cambió la contraseña: se cierran sus otras sesiones (AUTH-R10). */
+    PASSWORD_CHANGED
 }

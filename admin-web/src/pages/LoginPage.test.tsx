@@ -103,12 +103,47 @@ describe("login del staff", () => {
     expect(new Headers(logoutCall?.[1]?.headers).get("X-CSRF-Token")).toBe("csrf-1");
   });
 
-  it("AUTH-R22: con 'debe cambiar la contraseña' no muestra el panel", async () => {
-    stubBff({ "/bff/session": () => json({ user: { ...user, mustChangePassword: true }, csrfToken: "csrf-1" }) });
-
+  it("AUTH-R22: con 'debe cambiar la contraseña' solo muestra el cambio; al guardar aparece el panel", async () => {
+    const fetchMock = stubBff({
+      "/bff/session": () => json({ user: { ...user, mustChangePassword: true }, csrfToken: "csrf-1" }),
+      "/bff/password/change": () => json({ user }),
+      "/bff/health": () => json({ status: "UP" }),
+    });
     renderAt("/");
 
-    expect(await screen.findByRole("heading", { name: "Tenés que cambiar la contraseña" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Elegí una contraseña nueva" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Hola Maná" })).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Contraseña actual"), { target: { value: "cambiar-en-el-primer-login" } });
+    fireEvent.change(screen.getByLabelText(/^Contraseña nueva/), { target: { value: "una-nueva-larga" } });
+    fireEvent.change(screen.getByLabelText("Repetí la contraseña nueva"), { target: { value: "otra-distinta" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar contraseña" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Las contraseñas nuevas no coinciden.");
+
+    fireEvent.change(screen.getByLabelText("Repetí la contraseña nueva"), { target: { value: "una-nueva-larga" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar contraseña" }));
+
+    expect(await screen.findByRole("heading", { name: "Hola Maná" })).toBeInTheDocument();
+    const call = fetchMock.mock.calls.find(([url]) => url === "/bff/password/change");
+    expect(new Headers(call?.[1]?.headers).get("X-CSRF-Token")).toBe("csrf-1");
+    expect(JSON.parse(String(call?.[1]?.body))).toEqual({
+      currentPassword: "cambiar-en-el-primer-login",
+      newPassword: "una-nueva-larga",
+    });
+  });
+
+  it("muestra el error si la contraseña actual no es correcta", async () => {
+    stubBff({
+      "/bff/session": () => json({ user: { ...user, mustChangePassword: true }, csrfToken: "csrf-1" }),
+      "/bff/password/change": () => problem("AUTH_CURRENT_PASSWORD_INVALID", 422),
+    });
+    renderAt("/");
+
+    fireEvent.change(await screen.findByLabelText("Contraseña actual"), { target: { value: "otra" } });
+    fireEvent.change(screen.getByLabelText(/^Contraseña nueva/), { target: { value: "una-nueva-larga" } });
+    fireEvent.change(screen.getByLabelText("Repetí la contraseña nueva"), { target: { value: "una-nueva-larga" } });
+    fireEvent.click(screen.getByRole("button", { name: "Guardar contraseña" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("La contraseña actual no es correcta.");
   });
 });

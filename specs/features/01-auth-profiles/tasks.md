@@ -75,12 +75,12 @@
 
 ### Login y logout de staff — SCRUM-55
 - [x] Backend: auth admin, `X-BFF-Key`, `X-Forwarded-For` y seguridad por rol → R21, R23, R24, R26, R27, P8 · SCRUM-58
-- [ ] BFF: sesión en servidor, CSRF, proxy con refresh y `/bff/password/change` → R21–R24, R26, R27 · SCRUM-59
+- [x] BFF: sesión en servidor, CSRF, proxy con refresh y `/bff/password/change` → R21–R24, R26, R27 · SCRUM-59
 - [x] Admin web: login, layout protegido y logout → R21, R24 · SCRUM-60
 
 ### Cambio de contraseña obligatorio — SCRUM-56
-- [ ] Backend: cambio de contraseña y bloqueo → R10, R22 · SCRUM-61
-- [ ] Admin web: pantalla de cambio obligatorio → R22 · SCRUM-62
+- [x] Backend: cambio de contraseña y bloqueo → R10, R22 · SCRUM-61
+- [x] Admin web: pantalla de cambio obligatorio → R22 · SCRUM-62
 
 ## Fase siguiente (sin tickets todavía)
 - [ ] Perfil: GET/PATCH con bloqueo de fecha de nacimiento + avatar → R11–R14
