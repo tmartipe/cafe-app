@@ -60,6 +60,12 @@ mana:
       jwk-set-uri: https://www.googleapis.com/oauth2/v3/certs
     dev-keys: false                 # true solo en local y tests: genera las claves que falten
 
+  # Primer ADMIN (AUTH-R20): se crea al arrancar solo si no existe ningún ADMIN.
+  bootstrap-admin:
+    email: ${BOOTSTRAP_ADMIN_EMAIL:}
+    password: ${BOOTSTRAP_ADMIN_PASSWORD:}
+    name: ${BOOTSTRAP_ADMIN_NAME:Administrador}
+
   # Emails transaccionales (código de verificación). El SMTP se configura con SPRING_MAIL_HOST/PORT/...
   mail:
     from: ${MAIL_FROM:Maná App <no-reply@mana.example>}

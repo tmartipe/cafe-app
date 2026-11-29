@@ -71,7 +71,7 @@
 ## Fase 1 · Acceso del staff — epic SCRUM-7
 
 ### Primer ADMIN — SCRUM-54
-- [ ] Backend: `ApplicationRunner` de bootstrap → R20 · SCRUM-57
+- [x] Backend: `ApplicationRunner` de bootstrap → R20 · SCRUM-57
 
 ### Login y logout de staff — SCRUM-55
 - [ ] Backend: auth admin, `X-BFF-Key`, `X-Forwarded-For` y seguridad por rol → R21, R23, R24, R26, R27, P8 · SCRUM-58
