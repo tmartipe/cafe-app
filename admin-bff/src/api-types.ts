@@ -9,3 +9,5 @@ type Schemas = components["schemas"];
 export type StaffLoginRequest = Schemas["StaffLoginRequest"];
 export type StaffSession = Schemas["StaffSession"];
 export type ChangePasswordRequest = Schemas["ChangePasswordRequest"];
+export type StaffUser = StaffSession["user"];
+export type TokenPair = StaffSession["tokens"];

@@ -8,6 +8,10 @@ npm run dev      # http://localhost:5173 (con el BFF corriendo)
 npm test
 ```
 
+## Sesión (SCRUM-60)
+- `/login`: email y contraseña contra `POST /bff/login`. El navegador solo recibe la cookie httpOnly del BFF.
+- El layout consulta `GET /bff/session`: sin sesión lleva a `/login`; con sesión muestra el nombre y el rol del staff y "Cerrar sesión" (manda el `X-CSRF-Token`).
+- En local entrás con `admin@mana.local` / `cambiar-en-el-primer-login` (lo crea el backend al arrancar).
+
 ## Pendiente
-- Login, layout protegido y logout: SCRUM-60.
-- Cambio de contraseña obligatorio: SCRUM-62.
+- Cambio de contraseña obligatorio: SCRUM-62. Mientras tanto, una cuenta con "debe cambiar la contraseña" ve solo un aviso.

@@ -27,3 +27,5 @@ mana:
   bootstrap-admin:
     email: ${BOOTSTRAP_ADMIN_EMAIL:admin@mana.local}
     password: ${BOOTSTRAP_ADMIN_PASSWORD:cambiar-en-el-primer-login}
+  admin:
+    bff-api-key: ${BFF_API_KEY:dev-only-bff-key}   # el BFF local usa el mismo valor por defecto. SOLO DESARROLLO.

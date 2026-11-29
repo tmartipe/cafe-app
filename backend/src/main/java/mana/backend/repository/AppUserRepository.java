@@ -7,6 +7,8 @@ import java.util.Optional;
 import java.util.UUID;
 import mana.backend.model.LoginCandidate;
 import mana.backend.model.MemberAccount;
+import mana.backend.model.StaffCandidate;
+import mana.backend.model.StaffUser;
 import mana.backend.model.UserRole;
 import mana.backend.model.UserStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -97,6 +99,26 @@ public class AppUserRepository {
                 .stream().findFirst();
     }
 
+    /** Cualquier cuenta por email, con lo que necesita el login del admin (AUTH-R21). */
+    public Optional<StaffCandidate> findStaffForLogin(String email) {
+        return jdbc.query("""
+                SELECT u.id, u.email, u.role, u.status, u.must_change_password, u.password_hash, p.first_name
+                FROM app_user u LEFT JOIN profile p ON p.user_id = u.id
+                WHERE u.email = ?
+                """, (rs, n) -> new StaffCandidate(
+                        STAFF_MAPPER.mapRow(rs, n), UserStatus.valueOf(rs.getString("status")), rs.getString("password_hash")),
+                email).stream().findFirst();
+    }
+
+    /** Cuenta de staff activa por id; vacío si no existe, no está activa o es de un socio. */
+    public Optional<StaffUser> findActiveStaff(UUID id) {
+        return jdbc.query("""
+                SELECT u.id, u.email, u.role, u.must_change_password, p.first_name
+                FROM app_user u LEFT JOIN profile p ON p.user_id = u.id
+                WHERE u.id = ? AND u.status = 'ACTIVE' AND u.role <> 'CUSTOMER'
+                """, STAFF_MAPPER, id).stream().findFirst();
+    }
+
     /** Busca por email (citext: sin distinguir mayúsculas) y bloquea la fila hasta el fin de la transacción. */
     public Optional<MemberAccount> findByEmailForUpdate(String email) {
         return jdbc.query("""
@@ -135,6 +157,13 @@ public class AppUserRepository {
     public boolean markEmailVerified(UUID id) {
         return jdbc.update("UPDATE app_user SET email_verified = TRUE WHERE id = ? AND email_verified = FALSE", id) == 1;
     }
+
+    private static final RowMapper<StaffUser> STAFF_MAPPER = (rs, n) -> new StaffUser(
+            rs.getObject("id", UUID.class),
+            rs.getString("email"),
+            rs.getString("first_name"),
+            UserRole.valueOf(rs.getString("role")),
+            rs.getBoolean("must_change_password"));
 
     private static final RowMapper<MemberAccount> MAPPER = (rs, n) -> new MemberAccount(
             rs.getObject("id", UUID.class),

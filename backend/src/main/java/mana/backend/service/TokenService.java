@@ -28,7 +28,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Emisión y rotación de tokens de la app mobile (AUTH-R5, R6, R25).
+ * Emisión y rotación de tokens de la app mobile y del admin (AUTH-R5, R6, R23, R25).
  *
  * <p>Cada refresh token corresponde a una fila de {@code device_session}; rotar revoca la fila y crea
  * otra de la misma familia. Presentar un token ya rotado revoca toda la familia, salvo que llegue
@@ -83,15 +83,38 @@ public class TokenService {
     }
 
     /**
+     * Abre una sesión de staff para el BFF (AUTH-R21, R23): sin instalación ni {@code member_secret}, vence a los
+     * 7 días del login sin importar cuánto se use, y a las 12 h sin uso (se controla al refrescar).
+     */
+    @Transactional
+    public IssuedTokens issueStaffSession(UUID userId, UserRole role) {
+        if (role == UserRole.CUSTOMER) {
+            throw new IllegalArgumentException("Las sesiones del admin son solo para staff (constitution P8)");
+        }
+        Instant now = clock.instant();
+        DeviceSession session = new DeviceSession(
+                UuidV7.generate(now), userId, SessionClient.ADMIN, null, null, null, UuidV7.generate(now), null,
+                now, now, now.plus(properties.staffMaxTtl()), null, null, null);
+        return store(session, role);
+    }
+
+    /** Rota un refresh token de la app mobile (AUTH-R6). Un token de staff no sirve acá, ni al revés. */
+    @Transactional(noRollbackFor = ApiException.class)
+    public IssuedTokens refresh(String refreshToken) {
+        return refresh(refreshToken, SessionClient.MOBILE);
+    }
+
+    /**
      * Rota un refresh token (AUTH-R6).
      *
      * @throws ApiException {@code 401 AUTH_REFRESH_INVALID} si el token no existe, venció, fue revocado o
      *     su usuario ya no está activo. La revocación de la familia se confirma igual (no hay rollback).
      */
     @Transactional(noRollbackFor = ApiException.class)
-    public IssuedTokens refresh(String refreshToken) {
+    public IssuedTokens refresh(String refreshToken, SessionClient client) {
         Instant now = clock.instant();
         SessionWithUser current = sessions.findByRefreshHashForUpdate(Secrets.sha256Hex(refreshToken))
+                .filter(found -> found.session().client() == client)
                 .orElseThrow(TokenService::invalid);
         DeviceSession session = current.session();
 
@@ -109,6 +132,10 @@ public class TokenService {
         }
         if (!now.isBefore(session.expiresAt()) || current.status() != UserStatus.ACTIVE) {
             throw invalid();
+        }
+        if (session.client() == SessionClient.ADMIN && !now.isBefore(session.lastUsedAt().plus(properties.staffIdleTtl()))) {
+            sessions.revokeFamily(session.tokenFamily(), RevocationReason.IDLE_TIMEOUT, now);
+            throw invalid(); // AUTH-R23: 12 h sin uso
         }
         return rotate(current, now);
     }
@@ -156,7 +183,8 @@ public class TokenService {
     private IssuedTokens store(DeviceSession session, UserRole role) {
         String refreshToken = REFRESH_PREFIX + Secrets.base64Url(Secrets.randomBytes(REFRESH_BYTES));
         sessions.insert(session, Secrets.sha256Hex(refreshToken));
-        String accessToken = accessTokens.issue(session.userId(), role, session.id(), AccessTokenIssuer.MOBILE_AUDIENCE);
+        String audience = session.client() == SessionClient.ADMIN ? AccessTokenIssuer.ADMIN_AUDIENCE : AccessTokenIssuer.MOBILE_AUDIENCE;
+        String accessToken = accessTokens.issue(session.userId(), role, session.id(), audience);
         return new IssuedTokens(accessToken, refreshToken, accessTokens.ttlSeconds());
     }
 

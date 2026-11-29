@@ -72,13 +72,21 @@ class JwtConfig {
     /** Valida firma, vencimiento, emisor y que el token sea para la app mobile. */
     @Bean
     JwtDecoder jwtDecoder(RSAKey key, AuthProperties properties) throws JOSEException {
+        return decoderFor(key, properties, AccessTokenIssuer.MOBILE_AUDIENCE);
+    }
+
+    /**
+     * Decoder de una audiencia. El del admin ({@link AccessTokenIssuer#ADMIN_AUDIENCE}) no es un bean: lo usa solo la
+     * cadena del admin, y un segundo {@code JwtDecoder} en el contexto confundiría a la de la app.
+     */
+    static JwtDecoder decoderFor(RSAKey key, AuthProperties properties, String audience) throws JOSEException {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withPublicKey(key.toRSAPublicKey())
                 .signatureAlgorithm(SignatureAlgorithm.RS256)
                 .build();
-        JwtClaimValidator<List<String>> audience = new JwtClaimValidator<>(
-                JwtClaimNames.AUD, aud -> aud != null && aud.contains(AccessTokenIssuer.MOBILE_AUDIENCE));
+        JwtClaimValidator<List<String>> audienceValidator = new JwtClaimValidator<>(
+                JwtClaimNames.AUD, aud -> aud != null && aud.contains(audience));
         decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
-                JwtValidators.createDefaultWithIssuer(properties.issuer()), audience));
+                JwtValidators.createDefaultWithIssuer(properties.issuer()), audienceValidator));
         return decoder;
     }
 

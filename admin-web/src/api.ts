@@ -3,10 +3,64 @@ import type { components } from "./generated/bff-api";
 /** Tipos del BFF, generados desde `api/openapi-bff.yaml` en cada `npm install` (script `gen:api`). */
 export type BffHealth = components["schemas"]["Health"];
 export type BffSessionInfo = components["schemas"]["SessionInfo"];
+export type StaffUser = BffSessionInfo["user"];
 
-/** Cliente mínimo hacia el BFF. El token CSRF y el manejo de 401 se agregan en SCRUM-60. */
+/** Error del BFF en formato RFC 9457 (o un error de red, con `status` 0). */
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+async function toApiError(res: Response): Promise<ApiError> {
+  try {
+    const body = (await res.json()) as { code?: string; title?: string };
+    return new ApiError(res.status, body.code ?? "UNKNOWN", body.title ?? `El BFF respondió ${res.status}`);
+  } catch {
+    return new ApiError(res.status, "UNKNOWN", `El BFF respondió ${res.status}`);
+  }
+}
+
+async function request(path: string, init: RequestInit = {}): Promise<Response> {
+  try {
+    return await fetch(path, { credentials: "same-origin", ...init });
+  } catch {
+    throw new ApiError(0, "NETWORK", "Sin conexión con el BFF");
+  }
+}
+
 export async function fetchBffHealth(): Promise<BffHealth> {
-  const res = await fetch("/bff/health", { credentials: "same-origin" });
-  if (!res.ok) throw new Error(`BFF respondió ${res.status}`);
+  const res = await request("/bff/health");
+  if (!res.ok) throw await toApiError(res);
   return (await res.json()) as BffHealth;
+}
+
+/** Sesión actual, o `null` si no hay (401). */
+export async function fetchSession(): Promise<BffSessionInfo | null> {
+  const res = await request("/bff/session");
+  if (res.status === 401) return null;
+  if (!res.ok) throw await toApiError(res);
+  return (await res.json()) as BffSessionInfo;
+}
+
+/** AUTH-R21: el BFF crea la sesión y deja la cookie; acá solo llegan el staff y el token CSRF. */
+export async function login(email: string, password: string): Promise<BffSessionInfo> {
+  const res = await request("/bff/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, password }),
+  });
+  if (!res.ok) throw await toApiError(res);
+  return (await res.json()) as BffSessionInfo;
+}
+
+/** AUTH-R24. Si la sesión ya no existía, también termina bien. */
+export async function logout(csrfToken: string): Promise<void> {
+  const res = await request("/bff/logout", { method: "POST", headers: { "X-CSRF-Token": csrfToken } });
+  if (!res.ok && res.status !== 401) throw await toApiError(res);
 }
