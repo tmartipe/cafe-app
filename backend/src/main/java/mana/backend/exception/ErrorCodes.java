@@ -18,6 +18,7 @@ public final class ErrorCodes {
     public static final String INTERNAL_ERROR = "INTERNAL_ERROR";
 
     // Autenticación (design.md 01, Errores)
+    public static final String AUTH_INVALID_CREDENTIALS = "AUTH_INVALID_CREDENTIALS";
     public static final String AUTH_REFRESH_INVALID = "AUTH_REFRESH_INVALID";
     public static final String AUTH_EMAIL_TAKEN = "AUTH_EMAIL_TAKEN";
     public static final String AUTH_TERMS_OUTDATED = "AUTH_TERMS_OUTDATED";

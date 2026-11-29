@@ -19,6 +19,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import kotlinx.coroutines.launch
 import mana.mobile.app.data.auth.rememberGoogleSignIn
+import mana.mobile.app.presentation.login.LoginViewModel
 import mana.mobile.app.presentation.register.RegisterViewModel
 import mana.mobile.app.presentation.root.RootUiState
 import mana.mobile.app.presentation.root.RootViewModel
@@ -35,6 +36,8 @@ import mana.mobile.app.resources.google_rejected
 import mana.mobile.app.resources.register_terms_outdated
 import mana.mobile.app.resources.verify_done
 import mana.mobile.app.ui.home.ProvisionalHomeScreen
+import mana.mobile.app.ui.login.LoginActions
+import mana.mobile.app.ui.login.LoginScreen
 import mana.mobile.app.ui.register.RegisterActions
 import mana.mobile.app.ui.register.RegisterScreen
 import mana.mobile.app.ui.startup.ForceUpdateScreen
@@ -53,13 +56,14 @@ import org.koin.compose.viewmodel.koinViewModel
 private object Routes {
     const val WELCOME = "welcome"
     const val REGISTER = "register"
+    const val LOGIN = "login"
     const val VERIFY_EMAIL = "verify-email"
     const val HOME = "home"
 }
 
 /**
  * Raíz de la UI compartida por Android e iOS. Muestra el splash hasta resolver `app-config` y la sesión
- * guardada. Después hay dos grafos de navegación: sin sesión (bienvenida → registro) y con sesión
+ * guardada. Después hay dos grafos de navegación: sin sesión (bienvenida → registro o login) y con sesión
  * (home, y "Ingresá el código" recién registrado). Al iniciar o cerrar sesión se cambia de grafo, así el
  * "volver" nunca lleva de un lado al otro.
  */
@@ -118,7 +122,7 @@ private fun LoggedOutNavigation(root: RootViewModel, showMessage: (suspend () ->
                     onGoogle = { googleViewModel.signIn(google, options.termsVersion, onTermsOutdated = root::reloadConfig) },
                     onApple = comingSoon,
                     onRegister = { nav.navigate(Routes.REGISTER) },
-                    onLogin = comingSoon,
+                    onLogin = { nav.navigate(Routes.LOGIN) },
                 ),
                 googleInProgress = googleState.inProgress,
             )
@@ -136,6 +140,21 @@ private fun LoggedOutNavigation(root: RootViewModel, showMessage: (suspend () ->
                     onPasswordChange = viewModel::onPasswordChange,
                     onAcceptedTermsChange = viewModel::onAcceptedTermsChange,
                     onSubmit = { viewModel.submit(options.termsVersion, onTermsOutdated = root::reloadConfig) },
+                    onBack = { nav.popBackStack() },
+                ),
+            )
+        }
+        composable(Routes.LOGIN) {
+            val viewModel: LoginViewModel = koinViewModel()
+            val form by viewModel.state.collectAsStateWithLifecycle()
+            LoginScreen(
+                state = form,
+                actions = LoginActions(
+                    onEmailChange = viewModel::onEmailChange,
+                    onPasswordChange = viewModel::onPasswordChange,
+                    onSubmit = viewModel::submit,
+                    onForgotPassword = comingSoon, // SCRUM-32
+                    onRegister = { nav.navigate(Routes.REGISTER) { popUpTo(Routes.WELCOME) } },
                     onBack = { nav.popBackStack() },
                 ),
             )

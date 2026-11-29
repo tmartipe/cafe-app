@@ -10,6 +10,7 @@ import mana.mobile.app.data.remote.AccountApi
 import mana.mobile.app.data.remote.AppConfigApi
 import mana.mobile.app.data.remote.AuthApi
 import mana.mobile.app.data.session.SessionRepository
+import mana.mobile.app.presentation.login.LoginViewModel
 import mana.mobile.app.presentation.register.RegisterViewModel
 import mana.mobile.app.presentation.root.RootViewModel
 import mana.mobile.app.presentation.verify.VerifyEmailViewModel
@@ -58,6 +59,7 @@ internal val authModule = module {
     single { AccountApi(get(AuthenticatedClient)) }
     single { AuthRepository(get(), get(), get(), get(), get()) }
     viewModelOf(::RegisterViewModel)
+    viewModelOf(::LoginViewModel)
     viewModelOf(::VerifyEmailViewModel)
     viewModelOf(::GoogleLoginViewModel)
 }

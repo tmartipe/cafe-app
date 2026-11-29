@@ -11,6 +11,7 @@ import io.ktor.http.isSuccess
 import kotlin.coroutines.cancellation.CancellationException
 import mana.mobile.app.data.remote.dto.AuthSessionDto
 import mana.mobile.app.data.remote.dto.GoogleLoginRequestDto
+import mana.mobile.app.data.remote.dto.LoginRequestDto
 import mana.mobile.app.data.remote.dto.RefreshTokenRequestDto
 import mana.mobile.app.data.remote.dto.RegisterRequestDto
 import mana.mobile.app.data.remote.dto.TokenPairDto
@@ -43,6 +44,22 @@ sealed interface RegisterResult {
 
     /** Sin conexión o error inesperado del servidor. */
     data object Failed : RegisterResult
+}
+
+/** Resultado de `POST /auth/login`. */
+sealed interface LoginResult {
+    data class Success(val session: AuthSessionDto) : LoginResult
+
+    /** `AUTH_INVALID_CREDENTIALS`: email o contraseña incorrectos (no se distingue cuál). */
+    data object InvalidCredentials : LoginResult
+
+    /** `RATE_LIMITED` (AUTH-R7): 5 fallos seguidos; hay que esperar un minuto. */
+    data object RateLimited : LoginResult
+
+    /** `AUTH_ACCOUNT_DISABLED`. */
+    data object AccountDisabled : LoginResult
+
+    data object Failed : LoginResult
 }
 
 /** Resultado de `POST /auth/oauth/google`. */
@@ -81,6 +98,25 @@ class AuthApi(private val client: HttpClient) {
             "VALIDATION_FAILED" -> RegisterResult.Invalid(problem.errors.map { it.field }.toSet())
             "RATE_LIMITED" -> RegisterResult.RateLimited
             else -> RegisterResult.Failed
+        }
+    }
+
+    /** `login` (AUTH-R5, R7). */
+    suspend fun login(request: LoginRequestDto): LoginResult {
+        val response = networkOrNull {
+            client.post("auth/login") {
+                contentType(ContentType.Application.Json)
+                setBody(request)
+            }
+        } ?: return LoginResult.Failed
+        if (response.status.isSuccess()) {
+            return networkOrNull { LoginResult.Success(response.body<AuthSessionDto>()) } ?: LoginResult.Failed
+        }
+        return when (response.problemOrNull()?.code) {
+            "AUTH_INVALID_CREDENTIALS" -> LoginResult.InvalidCredentials
+            "RATE_LIMITED" -> LoginResult.RateLimited
+            "AUTH_ACCOUNT_DISABLED" -> LoginResult.AccountDisabled
+            else -> LoginResult.Failed
         }
     }
 

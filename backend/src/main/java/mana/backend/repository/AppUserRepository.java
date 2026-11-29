@@ -5,6 +5,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
+import mana.backend.model.LoginCandidate;
 import mana.backend.model.MemberAccount;
 import mana.backend.model.UserRole;
 import mana.backend.model.UserStatus;
@@ -55,6 +56,16 @@ public class AppUserRepository {
                 FROM app_user u LEFT JOIN profile p ON p.user_id = u.id
                 WHERE u.id = ?
                 """, MAPPER, id).stream().findFirst();
+    }
+
+    /** Cuenta y hash de la contraseña para el login (AUTH-R5). El hash es {@code null} si solo usa Google o Apple. */
+    public Optional<LoginCandidate> findForLogin(String email) {
+        return jdbc.query("""
+                SELECT u.id, u.member_number, u.email, u.email_verified, u.role, u.status, p.first_name, u.password_hash
+                FROM app_user u LEFT JOIN profile p ON p.user_id = u.id
+                WHERE u.email = ?
+                """, (rs, n) -> new LoginCandidate(MAPPER.mapRow(rs, n), rs.getString("password_hash")), email)
+                .stream().findFirst();
     }
 
     /** Busca por email (citext: sin distinguir mayúsculas) y bloquea la fila hasta el fin de la transacción. */

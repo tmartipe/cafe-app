@@ -45,11 +45,11 @@
 - [x] Mobile: pantalla de código y banner en el home → R2 · SCRUM-43
 
 ### Login con email — SCRUM-30
-- [ ] Backend: login con rate limiting → R5, R7 · SCRUM-44
-- [ ] Mobile: pantalla de login → R5, R7 · SCRUM-45
+- [x] Backend: login con rate limiting → R5, R7 · SCRUM-44
+- [x] Mobile: pantalla de login → R5, R7 · SCRUM-45
 
 ### Login con Google — SCRUM-31
-- [ ] Configurar los OAuth clients de Google (dev), guía en `docs/google-oauth.md` → R3 · SCRUM-46
+- [x] Configurar los OAuth clients de Google (dev), guía en `docs/google-oauth.md` → R3 · SCRUM-46
 - [x] Backend: validación del `idToken` y vinculación → R3 · SCRUM-47
 - [x] Mobile Android: Credential Manager → R3 · SCRUM-48
 - [ ] Mobile iOS: Google Sign-In (requiere Mac) → R3 · SCRUM-49

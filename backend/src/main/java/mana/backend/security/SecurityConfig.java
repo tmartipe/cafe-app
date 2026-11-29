@@ -21,6 +21,7 @@ class SecurityConfig {
     static final String[] PUBLIC_MOBILE_ENDPOINTS = {
         "/api/mobile/v1/app-config",
         "/api/mobile/v1/auth/register",
+        "/api/mobile/v1/auth/login",
         "/api/mobile/v1/auth/oauth/google",
         "/api/mobile/v1/auth/refresh"};
 
