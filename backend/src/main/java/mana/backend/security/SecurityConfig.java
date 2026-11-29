@@ -1,6 +1,5 @@
 package mana.backend.security;
 
-import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.jwk.RSAKey;
 import mana.backend.config.properties.AdminApiProperties;
 import mana.backend.config.properties.AuthProperties;
@@ -11,6 +10,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
@@ -63,6 +63,7 @@ class SecurityConfig {
         if (adminApi.bffApiKey() == null) {
             log.warn("BFF_API_KEY no está definida: la API admin va a responder 401 a todo.");
         }
+        JwtDecoder adminDecoder = JwtConfig.decoderFor(key, properties, AccessTokenIssuer.ADMIN_AUDIENCE);
         base(http, problemHandlers)
             .securityMatcher("/api/admin/**")
             .addFilterBefore(new BffKeyFilter(adminApi.bffApiKey(), problemHandlers), BearerTokenAuthenticationFilter.class)
@@ -70,7 +71,7 @@ class SecurityConfig {
                 .authenticationEntryPoint(problemHandlers)
                 .accessDeniedHandler(problemHandlers)
                 .jwt(jwt -> jwt
-                    .decoder(adminDecoder(key, properties))
+                    .decoder(adminDecoder)
                     .jwtAuthenticationConverter(jwtAuthenticationConverter())))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(PUBLIC_ADMIN_ENDPOINTS).permitAll()
@@ -106,11 +107,6 @@ class SecurityConfig {
             .exceptionHandling(e -> e
                 .authenticationEntryPoint(problemHandlers)
                 .accessDeniedHandler(problemHandlers));
-    }
-
-    private static org.springframework.security.oauth2.jwt.JwtDecoder adminDecoder(RSAKey key, AuthProperties properties)
-            throws JOSEException {
-        return JwtConfig.decoderFor(key, properties, AccessTokenIssuer.ADMIN_AUDIENCE);
     }
 
     /** El claim {@code role} del access token se convierte en la autoridad {@code ROLE_<rol>}. */
