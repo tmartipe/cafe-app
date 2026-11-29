@@ -119,6 +119,19 @@ public class AppUserRepository {
                 """, STAFF_MAPPER, id).stream().findFirst();
     }
 
+    /** Hash de la contraseña de una cuenta de staff activa; vacío si no existe, no está activa o no tiene contraseña. */
+    public Optional<String> findPasswordHash(UUID id) {
+        return jdbc.queryForList("""
+                SELECT password_hash FROM app_user
+                WHERE id = ? AND status = 'ACTIVE' AND role <> 'CUSTOMER' AND password_hash IS NOT NULL
+                """, String.class, id).stream().findFirst();
+    }
+
+    /** AUTH-R22: contraseña nueva del staff; deja de tener que cambiarla. */
+    public void changeStaffPassword(UUID id, String passwordHash) {
+        jdbc.update("UPDATE app_user SET password_hash = ?, must_change_password = FALSE WHERE id = ?", passwordHash, id);
+    }
+
     /** Busca por email (citext: sin distinguir mayúsculas) y bloquea la fila hasta el fin de la transacción. */
     public Optional<MemberAccount> findByEmailForUpdate(String email) {
         return jdbc.query("""

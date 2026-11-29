@@ -1,10 +1,11 @@
 import { Navigate, Outlet } from "react-router";
+import { ChangePasswordPage } from "./pages/ChangePasswordPage";
 import { useLogout, useSession } from "./session";
 import { strings } from "./strings";
 
 /**
  * Layout protegido (SCRUM-60): sin sesión lleva al login. Mientras el staff tenga que cambiar la contraseña
- * (AUTH-R22) no muestra el panel; la pantalla de cambio llega en SCRUM-62.
+ * (AUTH-R22) solo muestra esa pantalla (SCRUM-62).
  */
 export function Layout() {
   const session = useSession();
@@ -29,14 +30,7 @@ export function Layout() {
         </span>
       </header>
       <main className="layout__main">
-        {user.mustChangePassword ? (
-          <section>
-            <h1>{strings.mustChangePasswordTitle}</h1>
-            <p>{strings.mustChangePasswordBody}</p>
-          </section>
-        ) : (
-          <Outlet />
-        )}
+        {user.mustChangePassword ? <ChangePasswordPage csrfToken={csrfToken} /> : <Outlet />}
       </main>
     </div>
   );

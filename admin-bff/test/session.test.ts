@@ -49,6 +49,16 @@ async function fakeBackend() {
     return { accessToken: `access-${tokenCounter}`, refreshToken: `rt-${tokenCounter}`, tokenType: "Bearer", expiresIn: 900 };
   });
   backend.post("/api/admin/v1/auth/logout", async (_request, reply) => reply.code(204).send());
+  backend.post("/api/admin/v1/auth/password/change", async (request, reply) => {
+    const body = request.body as { currentPassword: string };
+    if (body.currentPassword !== "la-correcta") {
+      return reply
+        .code(422)
+        .type("application/problem+json")
+        .send({ type: "about:blank", title: "La contraseña actual no es correcta", status: 422, code: "AUTH_CURRENT_PASSWORD_INVALID" });
+    }
+    return { accessToken: "access-changed", refreshToken: "rt-changed", tokenType: "Bearer", expiresIn: 900 };
+  });
   backend.all("/api/admin/v1/echo", async (request) => ({ method: request.method, authorization: request.headers.authorization }));
   await backend.listen({ host: "127.0.0.1", port: 0 });
   const address = backend.server.address();
@@ -217,5 +227,55 @@ describe("sesión del staff en el BFF", () => {
     const res = await app.inject({ method: "GET", url: "/bff/session", headers: { cookie: cookie ?? "" } });
 
     expect(res.statusCode).toBe(401);
+  });
+
+  it("AUTH-R22: el cambio de contraseña guarda los tokens nuevos y saca la restricción", async () => {
+    const { cookie, csrf } = await login();
+    const headers = { cookie: cookie ?? "", "x-csrf-token": csrf ?? "" };
+
+    const noCsrf = await app.inject({
+      method: "POST",
+      url: "/bff/password/change",
+      headers: { cookie: cookie ?? "" },
+      payload: { currentPassword: "la-correcta", newPassword: "una-contraseña-nueva" },
+    });
+    const wrong = await app.inject({
+      method: "POST",
+      url: "/bff/password/change",
+      headers,
+      payload: { currentPassword: "otra", newPassword: "una-contraseña-nueva" },
+    });
+    const ok = await app.inject({
+      method: "POST",
+      url: "/bff/password/change",
+      headers,
+      payload: { currentPassword: "la-correcta", newPassword: "una-contraseña-nueva" },
+    });
+
+    expect(noCsrf.statusCode).toBe(403);
+    expect(wrong.statusCode).toBe(422);
+    expect(wrong.json()).toMatchObject({ code: "AUTH_CURRENT_PASSWORD_INVALID" });
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json()).toEqual({ user: { ...user, mustChangePassword: false } });
+    const change = fake.calls.filter((c) => c.url === "/api/admin/v1/auth/password/change").pop();
+    expect(change?.headers.authorization).toBe("Bearer access-1");
+    const echo = await app.inject({ method: "GET", url: "/bff/api/echo", headers: { cookie: cookie ?? "" } });
+    expect(echo.json()).toEqual({ method: "GET", authorization: "Bearer access-changed" });
+    const session = await app.inject({ method: "GET", url: "/bff/session", headers: { cookie: cookie ?? "" } });
+    expect(session.json()).toMatchObject({ user: { mustChangePassword: false } });
+  });
+
+  it("valida la contraseña nueva antes de llamar al backend", async () => {
+    const { cookie, csrf } = await login();
+
+    const res = await app.inject({
+      method: "POST",
+      url: "/bff/password/change",
+      headers: { cookie: cookie ?? "", "x-csrf-token": csrf ?? "" },
+      payload: { currentPassword: "la-correcta", newPassword: "corta" },
+    });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toMatchObject({ code: "VALIDATION_FAILED", errors: [{ field: "newPassword", code: "TOO_SHORT" }] });
   });
 });

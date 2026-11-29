@@ -18,6 +18,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Login, tokens y datos del staff en la API admin (AUTH-R21, R23, R24). La sesión del navegador la maneja el BFF;
@@ -70,7 +71,7 @@ public class StaffAuthService {
             throw new ApiException(HttpStatus.FORBIDDEN, ErrorCodes.AUTH_ACCOUNT_DISABLED);
         }
         StaffUser user = candidate.user();
-        IssuedTokens issued = tokens.issueStaffSession(user.id(), user.role());
+        IssuedTokens issued = tokens.issueStaffSession(user.id(), user.role(), user.mustChangePassword());
         log.info("Login de staff {} ({})", user.id(), user.role());
         return new StaffLoginResult(issued, user);
     }
@@ -83,6 +84,30 @@ public class StaffAuthService {
     /** {@code staffLogout} (AUTH-R24). Idempotente. */
     public void logout(String refreshToken) {
         tokens.logout(refreshToken);
+    }
+
+    /**
+     * {@code staffChangePassword} (AUTH-R10, R22): guarda la contraseña nueva, saca la marca de "debe cambiarla",
+     * revoca las demás sesiones y devuelve tokens nuevos para la sesión actual, ya sin la restricción. Cinco intentos
+     * con la contraseña actual incorrecta por minuto.
+     *
+     * @throws ApiException {@code 422 AUTH_CURRENT_PASSWORD_INVALID}, {@code 422 AUTH_PASSWORD_REUSED} o {@code 429}
+     */
+    @Transactional(noRollbackFor = ApiException.class)
+    public IssuedTokens changePassword(UUID userId, UUID sessionId, String currentPassword, String newPassword) {
+        RateLimitKey key = RateLimitKey.of("staff-password-change", userId.toString());
+        rateLimiter.requireBelow(key, MAX_FAILURES, WINDOW);
+        String hash = users.findPasswordHash(userId)
+                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, ErrorCodes.AUTH_UNAUTHENTICATED));
+        if (!passwords.matches(currentPassword, hash)) {
+            rateLimiter.consume(key, MAX_FAILURES, WINDOW);
+            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, ErrorCodes.AUTH_CURRENT_PASSWORD_INVALID);
+        }
+        if (currentPassword.equals(newPassword)) {
+            throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, ErrorCodes.AUTH_PASSWORD_REUSED);
+        }
+        users.changeStaffPassword(userId, passwords.encode(newPassword));
+        return tokens.reissueAfterPasswordChange(userId, sessionId);
     }
 
     /** {@code getStaffMe}. */

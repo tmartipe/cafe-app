@@ -10,7 +10,7 @@ npm test
 ```
 
 ## Sesión del staff (SCRUM-59)
-- `POST /bff/login`, `GET /bff/session`, `POST /bff/logout` y el proxy `/bff/api/*` → `/api/admin/v1/*` (contrato: `api/openapi-bff.yaml`).
+- `POST /bff/login`, `GET /bff/session`, `POST /bff/logout`, `POST /bff/password/change` y el proxy `/bff/api/*` → `/api/admin/v1/*` (contrato: `api/openapi-bff.yaml`).
 - Al navegador solo le llega la cookie `mana_admin_sid` (httpOnly, `SameSite=Lax`, `Secure` salvo en localhost). Los JWT quedan en el BFF.
 - CSRF: todo método distinto de `GET` exige `X-CSRF-Token` con el token que devuelven el login y `/bff/session`.
 - El access token se renueva solo cuando le falta menos de un minuto. La sesión vence a las 12 h sin uso o a los 7 días.

@@ -2,13 +2,18 @@ package mana.backend.controller;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import java.util.UUID;
+import mana.backend.dto.ChangePasswordRequest;
 import mana.backend.dto.RefreshTokenRequest;
 import mana.backend.dto.StaffLoginRequest;
 import mana.backend.dto.StaffSessionResponse;
 import mana.backend.dto.TokenPairResponse;
+import mana.backend.security.AccessTokenIssuer;
 import mana.backend.security.ClientIp;
 import mana.backend.service.StaffAuthService;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -36,6 +41,14 @@ class AdminAuthController {
     @PostMapping("/refresh")
     TokenPairResponse refresh(@Valid @RequestBody RefreshTokenRequest request) {
         return TokenPairResponse.from(staffAuth.refresh(request.refreshToken()));
+    }
+
+    /** {@code staffChangePassword} (AUTH-R10, R22): tokens nuevos para la sesión actual. */
+    @PostMapping("/password/change")
+    TokenPairResponse changePassword(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ChangePasswordRequest request) {
+        UUID userId = UUID.fromString(jwt.getSubject());
+        UUID sessionId = UUID.fromString(jwt.getClaimAsString(AccessTokenIssuer.SESSION_CLAIM));
+        return TokenPairResponse.from(staffAuth.changePassword(userId, sessionId, request.currentPassword(), request.newPassword()));
     }
 
     /** {@code staffLogout} (AUTH-R24). */

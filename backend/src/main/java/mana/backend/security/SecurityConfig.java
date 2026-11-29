@@ -67,6 +67,7 @@ class SecurityConfig {
         base(http, problemHandlers)
             .securityMatcher("/api/admin/**")
             .addFilterBefore(new BffKeyFilter(adminApi.bffApiKey(), problemHandlers), BearerTokenAuthenticationFilter.class)
+            .addFilterAfter(new PasswordChangeRequiredFilter(problemHandlers), BearerTokenAuthenticationFilter.class)
             .oauth2ResourceServer(oauth -> oauth
                 .authenticationEntryPoint(problemHandlers)
                 .accessDeniedHandler(problemHandlers)
