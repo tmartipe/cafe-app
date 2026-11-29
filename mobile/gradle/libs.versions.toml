@@ -16,6 +16,7 @@ kotlinxDatetime = "0.7.1"
 kotlinxCoroutines = "1.10.2"
 jsonSchemaValidator = "1.5.7"            # solo tests de contrato (JVM)
 jacksonYaml = "2.19.2"
+zxing = "3.5.3"                          # solo tests: decodifica el QR propio (PTS-NF3)
 
 android-compileSdk = "37"          # Compose Multiplatform 1.12 (Material3, Navigation) exige API 37
 android-targetSdk = "36"
@@ -57,6 +58,7 @@ kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
 json-schema-validator = { module = "com.networknt:json-schema-validator", version.ref = "jsonSchemaValidator" }
 jackson-dataformat-yaml = { module = "com.fasterxml.jackson.dataformat:jackson-dataformat-yaml", version.ref = "jacksonYaml" }
+zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "kotlinxCoroutines" }
 
 [plugins]

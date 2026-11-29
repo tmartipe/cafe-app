@@ -4,9 +4,9 @@
 
 ## Backend
 - [ ] **2.1** Migraciones: `loyalty_config`, `points_promotion`, `member_scan_session`, `points_ledger`, `points_balance`, `reward` + índices. → R6, R7
-- [ ] **2.2** Contrato OpenAPI mobile y admin de loyalty y scan sessions. → todos
-- [ ] **2.3** Validador TOTP (tests con vectores de RFC 6238, ventana ±1, tiempo constante). → R1, R4
-- [ ] **2.4** `POST /scan-sessions` con anti-replay, ingreso manual y armado del resumen del socio (consulta interfaces públicas de `credits` y `coupons`, tolerando que aún no existan). → R3–R5
+- [x] **2.2** Contrato OpenAPI mobile y admin de loyalty y scan sessions. → todos
+- [x] **2.3** Validador TOTP (tests con vectores de RFC 6238, ventana ±1, tiempo constante). → R1, R4
+- [x] **2.4** `POST /scan-sessions` con anti-replay, ingreso manual y armado del resumen del socio (consulta interfaces públicas de `credits` y `coupons`, tolerando que aún no existan). → R3–R5
 - [ ] **2.5** Servicio de ledger genérico: lock del balance, `balance_after`, idempotencia. → NF2, constitution P2/P3
 - [ ] **2.6** Sumar puntos: cálculo con `pesosPorPunto` y promociones, ticket duplicado, tope diario + override de manager, evento `PointsEarned`. → R6–R10
 - [ ] **2.7** CRUD de premios con imágenes y sellos + catálogo mobile con `missingPoints`. → R11, R12, R20
@@ -24,8 +24,8 @@
 - [ ] **2.17** Historial del socio con acción de reverso y ajuste (solo `MANAGER`). → R16, R17
 
 ## Mobile
-- [ ] **2.18** Generador TOTP en `commonMain` + test compartido con los mismos vectores que el backend. → R1
-- [ ] **2.19** Pantalla "Mi tarjeta": QR rotativo, barra de 30 s, número de socio, brillo máximo. → R1, R2, NF3
+- [x] **2.18** Generador TOTP en `commonMain` + test compartido con los mismos vectores que el backend. → R1
+- [x] **2.19** Pantalla "Mi tarjeta": QR rotativo, barra de 30 s, número de socio, brillo máximo. → R1, R2, NF3
 - [ ] **2.20** Resumen de puntos en el home. → R12
 - [ ] **2.21** Historial de movimientos con paginación infinita. → R15
 - [ ] **2.22** Catálogo de premios con barra de progreso y tarjeta de sellos. → R12, R20
