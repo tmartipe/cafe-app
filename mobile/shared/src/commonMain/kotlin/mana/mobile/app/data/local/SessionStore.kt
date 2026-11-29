@@ -1,6 +1,8 @@
 package mana.mobile.app.data.local
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
@@ -50,7 +52,32 @@ class SessionStore(private val secureStore: SecureStore) {
         secureStore.remove(KEY)
     }
 
+    /** Refresh tokens de cierres de sesión que no llegaron al backend (sin conexión), para reintentarlos. */
+    fun pendingLogouts(): List<String> {
+        val raw = secureStore.get(PENDING_LOGOUT_KEY) ?: return emptyList()
+        return try {
+            json.decodeFromString(PENDING_SERIALIZER, raw)
+        } catch (e: SerializationException) {
+            secureStore.remove(PENDING_LOGOUT_KEY)
+            emptyList()
+        } catch (e: IllegalArgumentException) {
+            secureStore.remove(PENDING_LOGOUT_KEY)
+            emptyList()
+        }
+    }
+
+    fun savePendingLogouts(tokens: List<String>) {
+        if (tokens.isEmpty()) {
+            secureStore.remove(PENDING_LOGOUT_KEY)
+        } else {
+            secureStore.put(PENDING_LOGOUT_KEY, json.encodeToString(PENDING_SERIALIZER, tokens.takeLast(MAX_PENDING)))
+        }
+    }
+
     companion object {
         const val KEY = "session.v1"
+        const val PENDING_LOGOUT_KEY = "logout.pending.v1"
+        private const val MAX_PENDING = 5
+        private val PENDING_SERIALIZER = ListSerializer(String.serializer())
     }
 }

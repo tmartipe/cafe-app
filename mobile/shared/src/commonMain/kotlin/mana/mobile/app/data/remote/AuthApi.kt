@@ -99,6 +99,15 @@ sealed interface ResetPasswordResult {
     data object Failed : ResetPasswordResult
 }
 
+/** Resultado de `POST /auth/logout`. */
+enum class LogoutResult {
+    /** `204`, o un `4xx` que no se arregla reintentando: la sesión ya no existe en el backend. */
+    DONE,
+
+    /** Sin conexión o error del servidor: hay que reintentar más tarde. */
+    FAILED,
+}
+
 /** Resultado de `POST /auth/oauth/google`. */
 sealed interface SocialLoginResult {
     data class Success(val session: AuthSessionDto) : SocialLoginResult
@@ -222,6 +231,17 @@ class AuthApi(private val client: HttpClient) {
             "AUTH_ACCOUNT_DISABLED" -> SocialLoginResult.AccountDisabled
             else -> SocialLoginResult.Failed
         }
+    }
+
+    /** `logout` (AUTH-R8): se identifica con el refresh token, así funciona aunque el access token haya vencido. */
+    suspend fun logout(refreshToken: String): LogoutResult {
+        val response = networkOrNull {
+            client.post("auth/logout") {
+                contentType(ContentType.Application.Json)
+                setBody(RefreshTokenRequestDto(refreshToken))
+            }
+        } ?: return LogoutResult.FAILED
+        return if (response.status.value < 500) LogoutResult.DONE else LogoutResult.FAILED
     }
 
     /** `refreshTokens` (AUTH-R6). */
