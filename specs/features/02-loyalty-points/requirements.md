@@ -36,11 +36,13 @@ Los socios suman puntos por cada compra y los canjean por premios del catálogo 
 - **PTS-R14.** SI el saldo es insuficiente, el premio no tiene stock o el email del socio no está verificado, ENTONCES EL sistema DEBERÁ rechazar el canje (`POINTS_INSUFFICIENT`, `REWARD_OUT_OF_STOCK`, `AUTH_EMAIL_NOT_VERIFIED`).
 
 ### Historial, reversos y vencimiento
-- **PTS-R15.** EL socio DEBERÁ ver su historial paginado: fecha, tipo (compra, canje, ajuste, vencimiento), puntos y saldo resultante.
+- **PTS-R15.** EL socio DEBERÁ ver su historial paginado: fecha, tipo (compra, canje, reverso, ajuste), puntos y saldo resultante.
 - **PTS-R16.** CUANDO un `MANAGER` revierte una carga dentro de los 7 días, EL sistema DEBERÁ crear un movimiento compensatorio que referencie al original, con un motivo obligatorio. SI el saldo actual no alcanza para el reverso, ENTONCES DEBERÁ rechazarlo y sugerir un ajuste manual.
 - **PTS-R17.** EL `MANAGER` DEBERÁ poder hacer ajustes manuales (positivos o negativos) con motivo obligatorio. El saldo nunca puede quedar negativo.
-- **PTS-R18.** SI un socio pasa 12 meses sin movimientos de puntos, ENTONCES EL sistema DEBERÁ vencer su saldo completo con un movimiento de tipo `EXPIRATION`.
-- **PTS-R19.** 15 días antes del vencimiento, EL sistema DEBERÁ publicar `PointsExpiringSoon`, para avisarle al socio.
+- ~~**PTS-R18.**~~ ~~**PTS-R19.**~~ *(Decisión 29/11/2026: por ahora los puntos **no vencen**. Si más adelante se agrega vencimiento, se retoma la propuesta de vencer el saldo tras 12 meses sin movimientos, con aviso 15 días antes.)*
+
+### Tarjeta de sellos
+- **PTS-R20.** EL encargado DEBERÁ poder marcar un premio como **tarjeta de sellos** con N sellos (ej. "10 cafés = 1 café gratis"). LA app DEBERÁ mostrarlo como una tarjeta con N casilleros, donde cada sello equivale a `costo / N` puntos y los sellos llenos son `floor(saldo / (costo / N))`, hasta N. Canjearlo descuenta el costo completo, como cualquier premio. *(Decisión 29/11/2026: sellos desde el inicio, modelados como premio de costo fijo.)*
 
 ## Requisitos no funcionales
 - **PTS-NF1.** Escanear y sumar puntos DEBERÁ resolverse en menos de 1 segundo (p95) del lado del servidor. Es una operación de mostrador.
@@ -51,8 +53,10 @@ Los socios suman puntos por cada compra y los canjean por premios del catálogo 
 - Integración automática con el sistema de punto de venta (POS). El staff carga el monto a mano. Se evalúa en una fase futura.
 - Niveles de socio (bronce, plata, oro).
 - Transferir puntos entre socios.
+- Vencimiento de puntos (ver Decisiones).
 
 ## Preguntas abiertas
-- ¿Se prefiere **vencimiento por inactividad** (propuesto, simple) o **vencimiento por antigüedad de cada carga** (FIFO, más justo pero más complejo)?
-- ¿Además de puntos, se quiere una **tarjeta de sellos** visual (ej. "10 cafés = 1 gratis")? Se podría modelar como un premio con costo fijo y mostrarse como sellos en la UI.
-- ¿Qué premios iniciales tendrá el catálogo y con qué costos?
+- ¿Qué premios iniciales tendrá el catálogo y con qué costos? (se cargan desde el admin; no bloquea el desarrollo)
+
+## Decisiones
+- **29/11/2026:** los puntos no vencen (PTS-R18 y R19 quedan fuera); hay tarjeta de sellos desde el inicio (PTS-R20).

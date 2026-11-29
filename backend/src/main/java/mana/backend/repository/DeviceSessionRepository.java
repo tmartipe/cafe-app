@@ -78,6 +78,15 @@ public class DeviceSessionRepository {
                 """, utc(now), reason.name(), userId);
     }
 
+    /** {@code member_secret} cifrados de los dispositivos mobile con sesión activa del socio (PTS-R1, architecture.md §4). */
+    public java.util.List<byte[]> findActiveMemberSecrets(UUID userId, Instant now) {
+        return jdbc.query("""
+                SELECT member_secret_enc FROM device_session
+                WHERE user_id = ? AND client = 'MOBILE' AND revoked_at IS NULL AND expires_at > ?
+                  AND member_secret_enc IS NOT NULL
+                """, (rs, n) -> rs.getBytes("member_secret_enc"), userId, utc(now));
+    }
+
     /** AUTH-R10: revoca las sesiones activas del usuario salvo la familia de la sesión actual. */
     public int revokeAllForUserExceptFamily(UUID userId, UUID keepFamily, RevocationReason reason, Instant now) {
         return jdbc.update("""

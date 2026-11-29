@@ -34,6 +34,14 @@ public final class ErrorCodes {
     public static final String AUTH_CURRENT_PASSWORD_INVALID = "AUTH_CURRENT_PASSWORD_INVALID";
     public static final String AUTH_PASSWORD_REUSED = "AUTH_PASSWORD_REUSED";
 
+    // Tarjeta de puntos (design.md 02)
+    public static final String MEMBER_CODE_INVALID = "MEMBER_CODE_INVALID";
+    public static final String MEMBER_CODE_EXPIRED = "MEMBER_CODE_EXPIRED";
+    public static final String MEMBER_CODE_ALREADY_USED = "MEMBER_CODE_ALREADY_USED";
+    public static final String MEMBER_NOT_FOUND = "MEMBER_NOT_FOUND";
+    public static final String MEMBER_DISABLED = "MEMBER_DISABLED";
+    public static final String SCAN_SESSION_NOT_FOUND = "SCAN_SESSION_NOT_FOUND";
+
     /** Motivos de {@link FieldErrorView#code()} (contrato: {@code FieldError.code}). */
     public static final String FIELD_REQUIRED = "REQUIRED";
     public static final String FIELD_INVALID_FORMAT = "INVALID_FORMAT";

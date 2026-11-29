@@ -8,8 +8,7 @@ create table loyalty_config (                -- una fila por sucursal
   branch_id            uuid primary key,
   pesos_per_point_minor bigint not null default 10000,   -- $100,00
   max_earns_per_day    int not null default 5,
-  manual_entry_requires_manager boolean not null default false,
-  inactivity_expiry_months int not null default 12
+  manual_entry_requires_manager boolean not null default false
 );
 
 create table points_promotion (              -- multiplicadores
@@ -36,7 +35,7 @@ create table member_scan_session (
 create table points_ledger (                 -- append-only (constitution P2)
   id              uuid primary key,
   member_id       uuid not null,
-  type            text not null check (type in ('EARN','REDEEM','REVERSAL','ADJUSTMENT','EXPIRATION')),
+  type            text not null check (type in ('EARN','REDEEM','REVERSAL','ADJUSTMENT')),
   points          int not null,              -- positivo o negativo
   balance_after   int not null check (balance_after >= 0),
   purchase_amount_minor bigint,
@@ -68,6 +67,7 @@ create table reward (
   image_key    text,
   cost_points  int not null check (cost_points > 0),
   stock        int,                            -- null = ilimitado
+  stamps       int check (stamps between 2 and 20),  -- PTS-R20: tarjeta de sellos (null = premio común)
   active       boolean not null default true,
   valid_from   timestamptz,
   valid_until  timestamptz
@@ -96,7 +96,7 @@ La comparación se hace en tiempo constante. Un socio con varios dispositivos ti
 
 | Método | Ruta | Descripción | Req. |
 |---|---|---|---|
-| GET | `/loyalty/summary` | `{ balance, expiresAt?, nextReward? }` | R12, R18 |
+| GET | `/loyalty/summary` | `{ balance, nextReward? }` | R12 |
 | GET | `/loyalty/movements?cursor=` | Historial | R15 |
 | GET | `/loyalty/rewards` | Catálogo con `missingPoints` por premio | R12 |
 
@@ -142,15 +142,19 @@ El QR se genera localmente, así que no requiere endpoint.
 
 Las operaciones de créditos (03) y cupones (04) cuelgan de la misma sesión: `/scan-sessions/{id}/credit-*`, `/scan-sessions/{id}/coupon-redemptions`.
 
-## Jobs
-- **Vencimiento** (diario, 03:00 ART): busca `points_balance` con `last_activity_at < now - 12 meses` y `balance > 0`, e inserta un movimiento `EXPIRATION`. Procesa en lotes de 500.
-- **Aviso de vencimiento** (diario): socios cuyo vencimiento cae en 15 días → `PointsExpiringSoon` (una sola vez por ciclo).
+## Vencimiento
+Por decisión del 29/11/2026 los puntos no vencen, así que no hay jobs. `points_balance.last_activity_at` se mantiene igual, para poder sumar el vencimiento por inactividad más adelante sin migrar datos.
+
+## Tarjeta de sellos (PTS-R20)
+Es un `reward` con `stamps` (N). En el catálogo mobile se devuelve `stamps` y la app dibuja N casilleros: cada uno vale `cost_points / N` puntos y se llenan `min(N, floor(balance / (cost_points / N)))`. El canje es el de cualquier premio.
 
 ## Mobile
 - **Pantalla "Mi tarjeta"**: QR grande (generado con una librería KMP de QR o con `expect/actual`: ZXing en Android, CoreImage en iOS), barra de progreso de 30 segundos, número de socio y saldo.
 - **TOTP** en `commonMain` con `kotlincrypto` (HMAC-SHA1). Test con los vectores de RFC 6238.
 - **Brillo** (R2): `expect fun setMaxBrightness(enabled: Boolean)` → `WindowManager.LayoutParams.screenBrightness` en Android y `UIScreen.main.brightness` en iOS.
 - **Cache offline**: saldo e historial se guardan en Room, de modo que "Mi tarjeta" funciona sin red mostrando "actualizado hace X".
+- **QR**: encoder propio en `commonMain` (modo byte, corrección M), así Android e iOS dibujan el mismo QR sin dependencias por plataforma. Los tests de Android lo decodifican con ZXing.
+- **TOTP**: SHA-1 y HMAC propios en `commonMain` (sin dependencias), verificados con los vectores de RFC 2202 y RFC 6238.
 
 ## Admin web
 - **Pantalla "Caja"** con un único flujo: escanear (cámara del navegador con `BarcodeDetector` o lector USB que tipea) → ficha del socio → acciones (sumar puntos, canjear premio, créditos, cupones).
