@@ -4,6 +4,9 @@ import mana.mobile.app.AppConfig
 import mana.mobile.app.data.local.InstallationIdProvider
 import mana.mobile.app.data.remote.AccountApi
 import mana.mobile.app.data.remote.AuthApi
+import mana.mobile.app.data.remote.ForgotPasswordResult
+import mana.mobile.app.data.remote.ResetCodeResult
+import mana.mobile.app.data.remote.ResetPasswordResult
 import mana.mobile.app.data.remote.LoginResult
 import mana.mobile.app.data.remote.RegisterResult
 import mana.mobile.app.data.remote.SocialLoginResult
@@ -57,6 +60,16 @@ class AuthRepository(
         }
         return result
     }
+
+    /** AUTH-R9: pide el código de recuperación. */
+    suspend fun forgotPassword(email: String): ForgotPasswordResult = authApi.forgotPassword(email.trim())
+
+    /** AUTH-R9: canjea el código por el `resetToken`, que solo vive en memoria mientras dura el flujo. */
+    suspend fun verifyResetCode(email: String, code: String): ResetCodeResult = authApi.verifyResetCode(email.trim(), code)
+
+    /** AUTH-R9, R10: define la contraseña nueva. No inicia sesión: el socio entra con la contraseña nueva. */
+    suspend fun resetPassword(resetToken: String, newPassword: String): ResetPasswordResult =
+        authApi.resetPassword(resetToken, newPassword)
 
     /**
      * AUTH-R3: pide el idToken a la plataforma con un nonce nuevo y lo canjea en el backend por una sesión.

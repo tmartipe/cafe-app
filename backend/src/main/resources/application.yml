@@ -53,6 +53,8 @@ mana:
     member-secret-key: ${MEMBER_SECRET_ENCRYPTION_KEY:}      # AES-256, 32 bytes en Base64
     code-pepper: ${CODE_PEPPER:}                             # HMAC de los códigos de 6 dígitos
     verification-code-ttl: PT30M    # AUTH-R2
+    reset-code-ttl: PT15M           # AUTH-R9: código de recuperación
+    reset-token-ttl: PT10M          # AUTH-R9: para definir la contraseña nueva después del código
     google:                         # AUTH-R3 (SCRUM-47)
       client-ids: ${GOOGLE_OAUTH_CLIENT_IDS:}                # Web + iOS, separados por coma
       jwk-set-uri: https://www.googleapis.com/oauth2/v3/certs

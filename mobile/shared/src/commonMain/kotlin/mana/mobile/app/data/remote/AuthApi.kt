@@ -10,6 +10,10 @@ import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import kotlin.coroutines.cancellation.CancellationException
 import mana.mobile.app.data.remote.dto.AuthSessionDto
+import mana.mobile.app.data.remote.dto.ForgotPasswordRequestDto
+import mana.mobile.app.data.remote.dto.ResetPasswordRequestDto
+import mana.mobile.app.data.remote.dto.ResetTokenDto
+import mana.mobile.app.data.remote.dto.VerifyResetCodeRequestDto
 import mana.mobile.app.data.remote.dto.GoogleLoginRequestDto
 import mana.mobile.app.data.remote.dto.LoginRequestDto
 import mana.mobile.app.data.remote.dto.RefreshTokenRequestDto
@@ -60,6 +64,39 @@ sealed interface LoginResult {
     data object AccountDisabled : LoginResult
 
     data object Failed : LoginResult
+}
+
+/** Resultado de `POST /auth/password/forgot`. El backend responde igual exista o no el email. */
+sealed interface ForgotPasswordResult {
+    data object Sent : ForgotPasswordResult
+
+    /** `RATE_LIMITED`: un pedido por minuto. */
+    data object RateLimited : ForgotPasswordResult
+
+    data object Failed : ForgotPasswordResult
+}
+
+/** Resultado de `POST /auth/password/reset/verify`. */
+sealed interface ResetCodeResult {
+    data class Success(val resetToken: String) : ResetCodeResult
+
+    /** `AUTH_CODE_INVALID`: también si el email no está registrado. */
+    data object WrongCode : ResetCodeResult
+
+    /** `AUTH_CODE_EXPIRED` o `AUTH_CODE_ATTEMPTS_EXCEEDED`: hay que pedir otro. */
+    data object NeedsNewCode : ResetCodeResult
+
+    data object Failed : ResetCodeResult
+}
+
+/** Resultado de `POST /auth/password/reset`. */
+sealed interface ResetPasswordResult {
+    data object Done : ResetPasswordResult
+
+    /** `AUTH_RESET_TOKEN_INVALID`: pasaron más de 10 minutos desde el código, o ya se usó. */
+    data object TokenExpired : ResetPasswordResult
+
+    data object Failed : ResetPasswordResult
 }
 
 /** Resultado de `POST /auth/oauth/google`. */
@@ -117,6 +154,54 @@ class AuthApi(private val client: HttpClient) {
             "RATE_LIMITED" -> LoginResult.RateLimited
             "AUTH_ACCOUNT_DISABLED" -> LoginResult.AccountDisabled
             else -> LoginResult.Failed
+        }
+    }
+
+    /** `forgotPassword` (AUTH-R9, R9b). */
+    suspend fun forgotPassword(email: String): ForgotPasswordResult {
+        val response = networkOrNull {
+            client.post("auth/password/forgot") {
+                contentType(ContentType.Application.Json)
+                setBody(ForgotPasswordRequestDto(email))
+            }
+        } ?: return ForgotPasswordResult.Failed
+        return when {
+            response.status.isSuccess() -> ForgotPasswordResult.Sent
+            response.problemOrNull()?.code == "RATE_LIMITED" -> ForgotPasswordResult.RateLimited
+            else -> ForgotPasswordResult.Failed
+        }
+    }
+
+    /** `verifyPasswordResetCode` (AUTH-R9). */
+    suspend fun verifyResetCode(email: String, code: String): ResetCodeResult {
+        val response = networkOrNull {
+            client.post("auth/password/reset/verify") {
+                contentType(ContentType.Application.Json)
+                setBody(VerifyResetCodeRequestDto(email, code))
+            }
+        } ?: return ResetCodeResult.Failed
+        if (response.status.isSuccess()) {
+            return networkOrNull { ResetCodeResult.Success(response.body<ResetTokenDto>().resetToken) } ?: ResetCodeResult.Failed
+        }
+        return when (response.problemOrNull()?.code) {
+            "AUTH_CODE_INVALID" -> ResetCodeResult.WrongCode
+            "AUTH_CODE_EXPIRED", "AUTH_CODE_ATTEMPTS_EXCEEDED" -> ResetCodeResult.NeedsNewCode
+            else -> ResetCodeResult.Failed
+        }
+    }
+
+    /** `resetPassword` (AUTH-R9, R10). */
+    suspend fun resetPassword(resetToken: String, newPassword: String): ResetPasswordResult {
+        val response = networkOrNull {
+            client.post("auth/password/reset") {
+                contentType(ContentType.Application.Json)
+                setBody(ResetPasswordRequestDto(resetToken, newPassword))
+            }
+        } ?: return ResetPasswordResult.Failed
+        return when {
+            response.status.isSuccess() -> ResetPasswordResult.Done
+            response.problemOrNull()?.code == "AUTH_RESET_TOKEN_INVALID" -> ResetPasswordResult.TokenExpired
+            else -> ResetPasswordResult.Failed
         }
     }
 

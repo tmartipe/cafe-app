@@ -23,6 +23,9 @@ import mana.mobile.app.data.network.createAuthenticatedHttpClient
 import mana.mobile.app.data.network.createHttpClient
 import mana.mobile.app.data.remote.AccountApi
 import mana.mobile.app.data.remote.AuthApi
+import mana.mobile.app.data.remote.ForgotPasswordResult
+import mana.mobile.app.data.remote.ResetCodeResult
+import mana.mobile.app.data.remote.ResetPasswordResult
 import mana.mobile.app.data.remote.LoginResult
 import mana.mobile.app.data.remote.RegisterResult
 import mana.mobile.app.data.remote.ResendCodeResult
@@ -265,5 +268,50 @@ class AuthRepositoryTest {
             assertEquals(expected, result)
             assertEquals(SessionState.Unknown, state)
         }
+    }
+
+    @Test
+    fun passwordResetHappyPathDoesNotStartASession() = runTest {
+        val setup = setUp { request ->
+            when {
+                request.url.encodedPath.endsWith("/password/forgot") -> Triple("", HttpStatusCode.Accepted, emptyMap())
+                request.url.encodedPath.endsWith("/password/reset/verify") -> ok("""{"resetToken":"rt-reset","expiresIn":600}""")
+                else -> Triple("", HttpStatusCode.NoContent, emptyMap())
+            }
+        }
+
+        assertEquals(ForgotPasswordResult.Sent, setup.repository.forgotPassword(" ana@example.com "))
+        assertEquals(ResetCodeResult.Success("rt-reset"), setup.repository.verifyResetCode("ana@example.com", "123456"))
+        assertEquals(ResetPasswordResult.Done, setup.repository.resetPassword("rt-reset", "una-contraseña-nueva"))
+
+        val forgot = Json.parseToJsonElement(setup.requests[0].body.toByteArray().decodeToString()).jsonObject
+        assertEquals("ana@example.com", forgot["email"]?.jsonPrimitive?.content, "sin espacios")
+        val reset = Json.parseToJsonElement(setup.requests[2].body.toByteArray().decodeToString()).jsonObject
+        assertEquals("rt-reset", reset["resetToken"]?.jsonPrimitive?.content)
+        assertEquals(SessionState.Unknown, setup.session.state.value, "después del cambio hay que iniciar sesión")
+    }
+
+    @Test
+    fun passwordResetErrorsAreMapped() = runTest {
+        fun api(response: Triple<String, HttpStatusCode, Map<String, String>>) = setUp { response }.repository
+
+        assertEquals(ForgotPasswordResult.RateLimited, api(problem("RATE_LIMITED", HttpStatusCode.TooManyRequests)).forgotPassword("a@b.co"))
+        assertEquals(ForgotPasswordResult.Failed, api(Triple("", HttpStatusCode.BadGateway, emptyMap())).forgotPassword("a@b.co"))
+        assertEquals(
+            ResetCodeResult.WrongCode,
+            api(problem("AUTH_CODE_INVALID", HttpStatusCode.UnprocessableEntity)).verifyResetCode("a@b.co", "000000"),
+        )
+        assertEquals(
+            ResetCodeResult.NeedsNewCode,
+            api(problem("AUTH_CODE_EXPIRED", HttpStatusCode.UnprocessableEntity)).verifyResetCode("a@b.co", "000000"),
+        )
+        assertEquals(
+            ResetCodeResult.NeedsNewCode,
+            api(problem("AUTH_CODE_ATTEMPTS_EXCEEDED", HttpStatusCode.UnprocessableEntity)).verifyResetCode("a@b.co", "000000"),
+        )
+        assertEquals(
+            ResetPasswordResult.TokenExpired,
+            api(problem("AUTH_RESET_TOKEN_INVALID", HttpStatusCode.UnprocessableEntity)).resetPassword("x", "una-contraseña"),
+        )
     }
 }
