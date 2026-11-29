@@ -17,6 +17,9 @@
     <string name="welcome_terms_middle"> y la </string>
     <string name="welcome_privacy_link">Política de privacidad</string>
     <string name="welcome_terms_suffix">.</string>
+    <string name="google_no_accounts">No encontramos cuentas de Google en este dispositivo. Agregá una en Ajustes o creá la cuenta con tu email.</string>
+    <string name="google_rejected">No pudimos validar tu cuenta de Google. Probá de nuevo.</string>
+    <string name="account_disabled">Tu cuenta está desactivada. Acercate a la caja para resolverlo.</string>
     <string name="coming_soon">Lo estamos terminando: muy pronto vas a poder usarlo.</string>
 
     <!-- Registro (AUTH-R1) -->

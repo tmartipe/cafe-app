@@ -26,6 +26,8 @@ public final class ErrorCodes {
     public static final String AUTH_CODE_INVALID = "AUTH_CODE_INVALID";
     public static final String AUTH_CODE_EXPIRED = "AUTH_CODE_EXPIRED";
     public static final String AUTH_CODE_ATTEMPTS_EXCEEDED = "AUTH_CODE_ATTEMPTS_EXCEEDED";
+    public static final String AUTH_OAUTH_TOKEN_INVALID = "AUTH_OAUTH_TOKEN_INVALID";
+    public static final String AUTH_ACCOUNT_DISABLED = "AUTH_ACCOUNT_DISABLED";
 
     /** Motivos de {@link FieldErrorView#code()} (contrato: {@code FieldError.code}). */
     public static final String FIELD_REQUIRED = "REQUIRED";

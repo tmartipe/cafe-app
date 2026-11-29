@@ -3,12 +3,14 @@ package mana.backend.controller;
 import jakarta.validation.Valid;
 import java.util.UUID;
 import mana.backend.dto.AuthSessionResponse;
+import mana.backend.dto.GoogleLoginRequest;
 import mana.backend.dto.RefreshTokenRequest;
 import mana.backend.dto.RegisterRequest;
 import mana.backend.dto.TokenPairResponse;
 import mana.backend.dto.VerifyEmailRequest;
 import mana.backend.service.EmailVerificationService;
 import mana.backend.service.RegistrationService;
+import mana.backend.service.SocialLoginService;
 import mana.backend.service.TokenService;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -27,11 +29,17 @@ class AuthController {
     private final TokenService tokens;
     private final RegistrationService registration;
     private final EmailVerificationService emailVerification;
+    private final SocialLoginService socialLogin;
 
-    AuthController(TokenService tokens, RegistrationService registration, EmailVerificationService emailVerification) {
+    AuthController(
+            TokenService tokens,
+            RegistrationService registration,
+            EmailVerificationService emailVerification,
+            SocialLoginService socialLogin) {
         this.tokens = tokens;
         this.registration = registration;
         this.emailVerification = emailVerification;
+        this.socialLogin = socialLogin;
     }
 
     /** {@code register} (AUTH-R1, R2, R25). Sin bearer. */
@@ -39,6 +47,13 @@ class AuthController {
     @ResponseStatus(HttpStatus.CREATED)
     AuthSessionResponse register(@Valid @RequestBody RegisterRequest request) {
         return AuthSessionResponse.from(registration.register(request.toModel(), request.device().toModel()));
+    }
+
+    /** {@code loginWithGoogle} (AUTH-R3, R25): login o registro. Sin bearer. */
+    @PostMapping("/oauth/google")
+    AuthSessionResponse loginWithGoogle(@Valid @RequestBody GoogleLoginRequest request) {
+        return AuthSessionResponse.from(socialLogin.loginWithGoogle(
+                request.idToken(), request.nonce(), request.acceptedTermsVersion(), request.device().toModel()));
     }
 
     /** {@code verifyEmail} (AUTH-R2). */

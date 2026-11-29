@@ -5,15 +5,22 @@ import mana.mobile.app.data.local.InstallationIdProvider
 import mana.mobile.app.data.remote.AccountApi
 import mana.mobile.app.data.remote.AuthApi
 import mana.mobile.app.data.remote.RegisterResult
+import mana.mobile.app.data.remote.SocialLoginResult
 import mana.mobile.app.data.remote.ResendCodeResult
 import mana.mobile.app.data.remote.VerifyEmailResult
 import mana.mobile.app.data.remote.dto.DeviceDto
+import mana.mobile.app.data.remote.dto.GoogleLoginRequestDto
 import mana.mobile.app.data.remote.dto.RegisterRequestDto
 import mana.mobile.app.data.session.SessionRepository
 import mana.mobile.app.deviceModel
 import mana.mobile.app.domain.RegisterForm
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 
-/** Registro y verificación del email (SCRUM-42, SCRUM-43). Guarda la sesión cuando corresponde. */
+/** Cómo terminó "Continuar con Google". */
+enum class GoogleLoginOutcome { SUCCESS, CANCELLED, NO_ACCOUNTS, TERMS_OUTDATED, REJECTED, ACCOUNT_DISABLED, FAILED }
+
+/** Registro, login con Google y verificación del email. Guarda la sesión cuando corresponde. */
 class AuthRepository(
     private val authApi: AuthApi,
     private val accountApi: AccountApi,
@@ -38,6 +45,31 @@ class AuthRepository(
             session.start(result.session)
         }
         return result
+    }
+
+    /**
+     * AUTH-R3: pide el idToken a la plataforma con un nonce nuevo y lo canjea en el backend por una sesión.
+     * Si el usuario cancela, no se llama al backend.
+     */
+    @OptIn(ExperimentalUuidApi::class)
+    suspend fun signInWithGoogle(google: GoogleSignIn, termsVersion: String): GoogleLoginOutcome {
+        val nonce = Uuid.random().toHexString() + Uuid.random().toHexString()
+        val idToken = when (val credential = google.requestIdToken(nonce)) {
+            is GoogleCredentialResult.Success -> credential.idToken
+            GoogleCredentialResult.Cancelled -> return GoogleLoginOutcome.CANCELLED
+            GoogleCredentialResult.NoAccounts -> return GoogleLoginOutcome.NO_ACCOUNTS
+            GoogleCredentialResult.Failed -> return GoogleLoginOutcome.FAILED
+        }
+        return when (val result = authApi.loginWithGoogle(GoogleLoginRequestDto(idToken, nonce, termsVersion, device()))) {
+            is SocialLoginResult.Success -> {
+                session.start(result.session)
+                GoogleLoginOutcome.SUCCESS
+            }
+            SocialLoginResult.TermsOutdated -> GoogleLoginOutcome.TERMS_OUTDATED
+            SocialLoginResult.InvalidToken -> GoogleLoginOutcome.REJECTED
+            SocialLoginResult.AccountDisabled -> GoogleLoginOutcome.ACCOUNT_DISABLED
+            SocialLoginResult.Failed -> GoogleLoginOutcome.FAILED
+        }
     }
 
     /** AUTH-R2. Si el backend dice que ya estaba verificado, también se actualiza la sesión local. */

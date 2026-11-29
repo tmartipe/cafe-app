@@ -64,3 +64,14 @@ data class RegisterRequestDto(
 data class VerifyEmailRequestDto(val code: String) {
     override fun toString() = "VerifyEmailRequestDto(******)"
 }
+
+/** `GoogleLoginRequest` de `api/openapi-mobile.yaml` (AUTH-R3). */
+@Serializable
+data class GoogleLoginRequestDto(
+    val idToken: String,
+    val nonce: String,
+    val acceptedTermsVersion: String,
+    val device: DeviceDto,
+) {
+    override fun toString() = "GoogleLoginRequestDto(terms=$acceptedTermsVersion)" // AUTH-NF3
+}

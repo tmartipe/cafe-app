@@ -11,6 +11,7 @@ class ManaApplication : Application() {
             androidAppConfig(
                 apiBaseUrl = BuildConfig.API_BASE_URL,
                 appVersion = BuildConfig.VERSION_NAME,
+                googleWebClientId = BuildConfig.GOOGLE_WEB_CLIENT_ID,
             ),
         ) {
             androidContext(this@ManaApplication)

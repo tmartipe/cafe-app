@@ -49,9 +49,9 @@
 - [ ] Mobile: pantalla de login → R5, R7 · SCRUM-45
 
 ### Login con Google — SCRUM-31
-- [ ] Configurar Firebase y OAuth clients de Google (dev) → R3 · SCRUM-46
-- [ ] Backend: validación del `idToken` y vinculación → R3 · SCRUM-47
-- [ ] Mobile Android: Credential Manager → R3 · SCRUM-48
+- [ ] Configurar los OAuth clients de Google (dev), guía en `docs/google-oauth.md` → R3 · SCRUM-46
+- [x] Backend: validación del `idToken` y vinculación → R3 · SCRUM-47
+- [x] Mobile Android: Credential Manager → R3 · SCRUM-48
 - [ ] Mobile iOS: Google Sign-In (requiere Mac) → R3 · SCRUM-49
 
 ### Recuperación de contraseña — SCRUM-32

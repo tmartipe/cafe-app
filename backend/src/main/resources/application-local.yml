@@ -20,3 +20,6 @@ mana:
     dev-keys: true
     member-secret-key: ${MEMBER_SECRET_ENCRYPTION_KEY:ZGV2LW9ubHktbWVtYmVyLXNlY3JldC1rZXktMzJieXQ=}
     code-pepper: ${CODE_PEPPER:dev-only-code-pepper}   # fijo: los códigos pendientes sobreviven un reinicio
+    google:
+      # Client ID Web del proyecto de Google Cloud de desarrollo (no es secreto: viaja dentro de la app).
+      client-ids: ${GOOGLE_OAUTH_CLIENT_IDS:618804458664-ic896e1g6bbcie56429jmca5d49oi3on.apps.googleusercontent.com}

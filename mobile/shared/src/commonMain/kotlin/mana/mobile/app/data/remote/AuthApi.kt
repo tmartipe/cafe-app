@@ -10,6 +10,7 @@ import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import kotlin.coroutines.cancellation.CancellationException
 import mana.mobile.app.data.remote.dto.AuthSessionDto
+import mana.mobile.app.data.remote.dto.GoogleLoginRequestDto
 import mana.mobile.app.data.remote.dto.RefreshTokenRequestDto
 import mana.mobile.app.data.remote.dto.RegisterRequestDto
 import mana.mobile.app.data.remote.dto.TokenPairDto
@@ -44,6 +45,21 @@ sealed interface RegisterResult {
     data object Failed : RegisterResult
 }
 
+/** Resultado de `POST /auth/oauth/google`. */
+sealed interface SocialLoginResult {
+    data class Success(val session: AuthSessionDto) : SocialLoginResult
+
+    data object TermsOutdated : SocialLoginResult
+
+    /** `AUTH_OAUTH_TOKEN_INVALID`. */
+    data object InvalidToken : SocialLoginResult
+
+    /** `AUTH_ACCOUNT_DISABLED`. */
+    data object AccountDisabled : SocialLoginResult
+
+    data object Failed : SocialLoginResult
+}
+
 /** Endpoints de auth sin bearer. Usa el cliente público, que no tiene el plugin de autenticación. */
 class AuthApi(private val client: HttpClient) {
 
@@ -65,6 +81,25 @@ class AuthApi(private val client: HttpClient) {
             "VALIDATION_FAILED" -> RegisterResult.Invalid(problem.errors.map { it.field }.toSet())
             "RATE_LIMITED" -> RegisterResult.RateLimited
             else -> RegisterResult.Failed
+        }
+    }
+
+    /** `loginWithGoogle` (AUTH-R3): login o registro. */
+    suspend fun loginWithGoogle(request: GoogleLoginRequestDto): SocialLoginResult {
+        val response = networkOrNull {
+            client.post("auth/oauth/google") {
+                contentType(ContentType.Application.Json)
+                setBody(request)
+            }
+        } ?: return SocialLoginResult.Failed
+        if (response.status.isSuccess()) {
+            return networkOrNull { SocialLoginResult.Success(response.body<AuthSessionDto>()) } ?: SocialLoginResult.Failed
+        }
+        return when (response.problemOrNull()?.code) {
+            "AUTH_TERMS_OUTDATED" -> SocialLoginResult.TermsOutdated
+            "AUTH_OAUTH_TOKEN_INVALID" -> SocialLoginResult.InvalidToken
+            "AUTH_ACCOUNT_DISABLED" -> SocialLoginResult.AccountDisabled
+            else -> SocialLoginResult.Failed
         }
     }
 

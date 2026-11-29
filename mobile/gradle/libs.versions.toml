@@ -9,6 +9,8 @@ androidxNavigation = "2.10.0"         # org.jetbrains.androidx.navigation (Compo
 androidxActivity = "1.13.0"
 ktor = "3.5.0"
 koin = "4.2.2"
+androidxCredentials = "1.5.0"                 # Credential Manager (Sign in with Google, SCRUM-48)
+googleId = "1.1.1"
 kotlinxSerialization = "1.9.0"
 kotlinxDatetime = "0.7.1"
 kotlinxCoroutines = "1.10.2"
@@ -46,6 +48,9 @@ koin-core = { module = "io.insert-koin:koin-core", version.ref = "koin" }
 koin-compose = { module = "io.insert-koin:koin-compose", version.ref = "koin" }
 koin-compose-viewmodel = { module = "io.insert-koin:koin-compose-viewmodel", version.ref = "koin" }
 koin-android = { module = "io.insert-koin:koin-android", version.ref = "koin" }
+androidx-credentials = { module = "androidx.credentials:credentials", version.ref = "androidxCredentials" }
+androidx-credentials-play-services = { module = "androidx.credentials:credentials-play-services-auth", version.ref = "androidxCredentials" }
+google-id = { module = "com.google.android.libraries.identity.googleid:googleid", version.ref = "googleId" }
 
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
 kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "kotlinxDatetime" }

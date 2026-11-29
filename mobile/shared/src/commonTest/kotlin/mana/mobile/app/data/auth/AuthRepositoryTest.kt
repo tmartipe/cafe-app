@@ -172,4 +172,57 @@ class AuthRepositoryTest {
         tooSoon.repository.register(form, "2026-11")
         assertEquals(ResendCodeResult.TooSoon(42), tooSoon.repository.resendVerificationCode())
     }
+
+    // ---------------------------------------------------------------- Google (SCRUM-48)
+
+    private class FakeGoogle(private val result: GoogleCredentialResult) : GoogleSignIn {
+        var nonce: String? = null
+        override val isAvailable = true
+
+        override suspend fun requestIdToken(nonce: String): GoogleCredentialResult {
+            this.nonce = nonce
+            return result
+        }
+    }
+
+    @Test
+    fun googleSendsTheIdTokenWithTheSameNonceAndStartsTheSession() = runTest {
+        val google = FakeGoogle(GoogleCredentialResult.Success("google-id-token"))
+        val verifiedSession = sessionJson.replace("\"emailVerified\":false", "\"emailVerified\":true")
+        val setup = setUp { ok(verifiedSession) }
+
+        val outcome = setup.repository.signInWithGoogle(google, "2026-11")
+
+        assertEquals(GoogleLoginOutcome.SUCCESS, outcome)
+        val request = setup.requests.single()
+        assertTrue(request.url.encodedPath.endsWith("/auth/oauth/google"))
+        val body = Json.parseToJsonElement(request.body.toByteArray().decodeToString()).jsonObject
+        assertEquals("google-id-token", body["idToken"]?.jsonPrimitive?.content)
+        assertEquals(google.nonce, body["nonce"]?.jsonPrimitive?.content)
+        assertTrue(google.nonce!!.length in 16..128, "el contrato pide entre 16 y 128 caracteres")
+        assertEquals("2026-11", body["acceptedTermsVersion"]?.jsonPrimitive?.content)
+        val state = setup.session.state.value
+        assertIs<SessionState.LoggedIn>(state)
+        assertEquals(false, state.promptEmailVerification, "Google ya trae el email verificado")
+    }
+
+    @Test
+    fun cancellingGoogleDoesNotCallTheBackend() = runTest {
+        val setup = setUp { ok(sessionJson) }
+
+        assertEquals(GoogleLoginOutcome.CANCELLED, setup.repository.signInWithGoogle(FakeGoogle(GoogleCredentialResult.Cancelled), "2026-11"))
+        assertEquals(GoogleLoginOutcome.NO_ACCOUNTS, setup.repository.signInWithGoogle(FakeGoogle(GoogleCredentialResult.NoAccounts), "2026-11"))
+        assertTrue(setup.requests.isEmpty())
+    }
+
+    @Test
+    fun googleBackendErrorsAreMapped() = runTest {
+        suspend fun loginWith(response: Triple<String, HttpStatusCode, Map<String, String>>) =
+            setUp { response }.repository.signInWithGoogle(FakeGoogle(GoogleCredentialResult.Success("t")), "2026-11")
+
+        assertEquals(GoogleLoginOutcome.REJECTED, loginWith(problem("AUTH_OAUTH_TOKEN_INVALID", HttpStatusCode.Unauthorized)))
+        assertEquals(GoogleLoginOutcome.TERMS_OUTDATED, loginWith(problem("AUTH_TERMS_OUTDATED", HttpStatusCode.UnprocessableEntity)))
+        assertEquals(GoogleLoginOutcome.ACCOUNT_DISABLED, loginWith(problem("AUTH_ACCOUNT_DISABLED", HttpStatusCode.Forbidden)))
+        assertEquals(GoogleLoginOutcome.FAILED, loginWith(Triple("", HttpStatusCode.BadGateway, emptyMap())))
+    }
 }

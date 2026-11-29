@@ -6,6 +6,7 @@ import kotlin.test.assertTrue
 import mana.mobile.app.data.remote.dto.AppConfigDto
 import mana.mobile.app.data.remote.dto.AuthSessionDto
 import mana.mobile.app.data.remote.dto.DeviceDto
+import mana.mobile.app.data.remote.dto.GoogleLoginRequestDto
 import mana.mobile.app.data.remote.dto.MemberSummaryDto
 import mana.mobile.app.data.remote.dto.RefreshTokenRequestDto
 import mana.mobile.app.data.remote.dto.RegisterRequestDto
@@ -122,6 +123,21 @@ class ContractDtoTest {
 
         assertEquals(true, dto.isNewAccount)
         assertEquals(false, dto.user.emailVerified)
+    }
+
+    // ---------------------------------------------------------------- login con Google (SCRUM-48)
+
+    @Test
+    fun googleLoginRequestExampleDecodesAndConforms() {
+        val dto = Contract.decode(GoogleLoginRequestDto.serializer(), Contract.requestExample(Contract.MOBILE, "loginWithGoogle"))
+
+        Contract.assertConforms(GoogleLoginRequestDto.serializer(), dto, Contract.MOBILE, "GoogleLoginRequest")
+        Contract.assertConforms(
+            GoogleLoginRequestDto.serializer(),
+            dto.copy(nonce = "a".repeat(64), device = dto.device.copy(model = "Pixel 8")),
+            Contract.MOBILE,
+            "GoogleLoginRequest",
+        )
     }
 
     // ---------------------------------------------------------------- errores (Problem)

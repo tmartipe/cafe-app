@@ -9,5 +9,7 @@ public enum RevocationReason {
     /** El mismo usuario inició sesión de nuevo desde la misma instalación (AUTH-R25). */
     REPLACED,
     /** El usuario cerró sesión (AUTH-R8). */
-    LOGOUT
+    LOGOUT,
+    /** Se vinculó Google o Apple a una cuenta con el email sin verificar: se cierran sus sesiones (AUTH-R3). */
+    ACCOUNT_CLAIMED
 }

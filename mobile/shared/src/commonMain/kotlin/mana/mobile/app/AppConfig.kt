@@ -8,6 +8,8 @@ data class AppConfig(
     val apiBaseUrl: String,
     val appVersion: String,
     val platform: Platform,
+    /** Web client ID de Google (`serverClientId` de Credential Manager). Sin él no se ofrece Google. */
+    val googleWebClientId: String? = null,
 ) {
     init {
         require(apiBaseUrl.startsWith("http://") || apiBaseUrl.startsWith("https://")) {

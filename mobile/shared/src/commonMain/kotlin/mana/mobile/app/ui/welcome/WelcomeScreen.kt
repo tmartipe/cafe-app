@@ -7,7 +7,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -49,7 +51,12 @@ data class WelcomeActions(
 
 /** Bienvenida sin sesión (AUTH-R0). */
 @Composable
-fun WelcomeScreen(options: WelcomeOptions, actions: WelcomeActions, modifier: Modifier = Modifier) {
+fun WelcomeScreen(
+    options: WelcomeOptions,
+    actions: WelcomeActions,
+    modifier: Modifier = Modifier,
+    googleInProgress: Boolean = false,
+) {
     Column(
         modifier = modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -66,8 +73,12 @@ fun WelcomeScreen(options: WelcomeOptions, actions: WelcomeActions, modifier: Mo
 
         Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
             if (options.showGoogle) {
-                OutlinedButton(onClick = actions.onGoogle, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(Res.string.welcome_google))
+                OutlinedButton(onClick = actions.onGoogle, enabled = !googleInProgress, modifier = Modifier.fillMaxWidth()) {
+                    if (googleInProgress) {
+                        CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
+                    } else {
+                        Text(stringResource(Res.string.welcome_google))
+                    }
                 }
             }
             if (options.showApple) {
