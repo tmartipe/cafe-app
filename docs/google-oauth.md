@@ -50,10 +50,10 @@ Android con el mismo paquete).
 
 | Dónde | Valor |
 |---|---|
-| Backend local: variable `GOOGLE_OAUTH_CLIENT_IDS` (o `.env`) | el client ID **Web** (más adelante, separado por coma, el de iOS) |
+| Backend local: `mana.auth.google.client-ids` en `application-local.yml` (ya cargado; `GOOGLE_OAUTH_CLIENT_IDS` lo pisa) | el client ID **Web** (más adelante, separado por coma, el de iOS) |
 | App Android: `mobile/local.properties` | `google.webClientId=<client ID Web>` |
 
-En PowerShell, antes de `bootRun`:
+Para usar otro proyecto de Google sin tocar el archivo, en PowerShell antes de `bootRun`:
 
 ```powershell
 $env:GOOGLE_OAUTH_CLIENT_IDS="123-abc.apps.googleusercontent.com"
@@ -64,7 +64,7 @@ Sin `google.webClientId`, la app oculta "Continuar con Google".
 
 ## 5. Probar
 
-1. Docker y el backend corriendo (con `GOOGLE_OAUTH_CLIENT_IDS`).
+1. Docker y el backend corriendo con el perfil `local`.
 2. En el emulador, **iniciá sesión con una cuenta de Google** en Ajustes del sistema (tiene que ser un usuario de
    prueba). El emulador tiene que tener **Google Play** (imagen "Google Play", no "Google APIs").
 3. En la app: **Continuar con Google** → elegí la cuenta → entrás al home con el email ya verificado.
