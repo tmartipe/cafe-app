@@ -4,12 +4,14 @@ import mana.mobile.app.AppConfig
 import mana.mobile.app.data.local.InstallationIdProvider
 import mana.mobile.app.data.remote.AccountApi
 import mana.mobile.app.data.remote.AuthApi
+import mana.mobile.app.data.remote.LoginResult
 import mana.mobile.app.data.remote.RegisterResult
 import mana.mobile.app.data.remote.SocialLoginResult
 import mana.mobile.app.data.remote.ResendCodeResult
 import mana.mobile.app.data.remote.VerifyEmailResult
 import mana.mobile.app.data.remote.dto.DeviceDto
 import mana.mobile.app.data.remote.dto.GoogleLoginRequestDto
+import mana.mobile.app.data.remote.dto.LoginRequestDto
 import mana.mobile.app.data.remote.dto.RegisterRequestDto
 import mana.mobile.app.data.session.SessionRepository
 import mana.mobile.app.deviceModel
@@ -20,7 +22,7 @@ import kotlin.uuid.Uuid
 /** Cómo terminó "Continuar con Google". */
 enum class GoogleLoginOutcome { SUCCESS, CANCELLED, NO_ACCOUNTS, TERMS_OUTDATED, REJECTED, ACCOUNT_DISABLED, FAILED }
 
-/** Registro, login con Google y verificación del email. Guarda la sesión cuando corresponde. */
+/** Registro, login con email o Google y verificación del email. Guarda la sesión cuando corresponde. */
 class AuthRepository(
     private val authApi: AuthApi,
     private val accountApi: AccountApi,
@@ -42,6 +44,15 @@ class AuthRepository(
             ),
         )
         if (result is RegisterResult.Success) {
+            session.start(result.session)
+        }
+        return result
+    }
+
+    /** AUTH-R5: login con email y contraseña. Si sale bien, deja la sesión iniciada. */
+    suspend fun login(email: String, password: String): LoginResult {
+        val result = authApi.login(LoginRequestDto(email.trim(), password, device()))
+        if (result is LoginResult.Success) {
             session.start(result.session)
         }
         return result

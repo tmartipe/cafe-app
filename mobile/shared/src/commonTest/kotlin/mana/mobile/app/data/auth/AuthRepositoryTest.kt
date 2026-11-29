@@ -23,6 +23,7 @@ import mana.mobile.app.data.network.createAuthenticatedHttpClient
 import mana.mobile.app.data.network.createHttpClient
 import mana.mobile.app.data.remote.AccountApi
 import mana.mobile.app.data.remote.AuthApi
+import mana.mobile.app.data.remote.LoginResult
 import mana.mobile.app.data.remote.RegisterResult
 import mana.mobile.app.data.remote.ResendCodeResult
 import mana.mobile.app.data.remote.VerifyEmailResult
@@ -224,5 +225,45 @@ class AuthRepositoryTest {
         assertEquals(GoogleLoginOutcome.TERMS_OUTDATED, loginWith(problem("AUTH_TERMS_OUTDATED", HttpStatusCode.UnprocessableEntity)))
         assertEquals(GoogleLoginOutcome.ACCOUNT_DISABLED, loginWith(problem("AUTH_ACCOUNT_DISABLED", HttpStatusCode.Forbidden)))
         assertEquals(GoogleLoginOutcome.FAILED, loginWith(Triple("", HttpStatusCode.BadGateway, emptyMap())))
+    }
+
+    @Test
+    fun loginSendsTheContractBodyAndStartsTheSessionWithoutPromptingForTheCode() = runTest {
+        val setup = setUp { ok(sessionJson.replace("\"isNewAccount\":true", "\"isNewAccount\":false")) }
+
+        val result = setup.repository.login(" ana@example.com ", "una-contraseña")
+
+        assertIs<LoginResult.Success>(result)
+        val request = setup.requests.single()
+        assertTrue(request.url.encodedPath.endsWith("/auth/login"))
+        val body = Json.parseToJsonElement(request.body.toByteArray().decodeToString()).jsonObject
+        assertEquals("ana@example.com", body["email"]?.jsonPrimitive?.content, "sin espacios")
+        assertEquals("una-contraseña", body["password"]?.jsonPrimitive?.content)
+        assertEquals("android", body["device"]!!.jsonObject["platform"]?.jsonPrimitive?.content)
+
+        val state = setup.session.state.value
+        assertIs<SessionState.LoggedIn>(state)
+        assertTrue(!state.promptEmailVerification, "cuenta existente: va al home (con el banner si falta verificar)")
+        assertEquals("SECRET", setup.store.load()?.memberSecret)
+    }
+
+    @Test
+    fun loginErrorsAreMappedAndDoNotStartASession() = runTest {
+        suspend fun loginWith(response: Triple<String, HttpStatusCode, Map<String, String>>): Pair<LoginResult, SessionState> {
+            val setup = setUp { response }
+            return setup.repository.login("ana@example.com", "x") to setup.session.state.value
+        }
+
+        val cases = listOf(
+            problem("AUTH_INVALID_CREDENTIALS", HttpStatusCode.Unauthorized) to LoginResult.InvalidCredentials,
+            problem("RATE_LIMITED", HttpStatusCode.TooManyRequests, mapOf(HttpHeaders.RetryAfter to "60")) to LoginResult.RateLimited,
+            problem("AUTH_ACCOUNT_DISABLED", HttpStatusCode.Forbidden) to LoginResult.AccountDisabled,
+            Triple("", HttpStatusCode.InternalServerError, emptyMap<String, String>()) to LoginResult.Failed,
+        )
+        for ((response, expected) in cases) {
+            val (result, state) = loginWith(response)
+            assertEquals(expected, result)
+            assertEquals(SessionState.Unknown, state)
+        }
     }
 }

@@ -56,6 +56,26 @@ class RateLimiterTest {
     }
 
     @Test
+    @DisplayName("requireBelow no suma intentos y bloquea al llegar al límite hasta que vence la ventana")
+    void requireBelowOnlyChecks() {
+        RateLimitKey key = RateLimitKey.of("login", "ana@example.com", "190.0.2.10");
+        Duration window = Duration.ofMinutes(1);
+        for (int i = 0; i < 10; i++) {
+            limiter.requireBelow(key, 5, window); // nunca suma
+        }
+        for (int i = 0; i < 5; i++) {
+            limiter.consume(key, 5, window);
+        }
+        clock.advance(Duration.ofSeconds(15));
+
+        assertThatThrownBy(() -> limiter.requireBelow(key, 5, window))
+                .isInstanceOfSatisfying(RateLimitExceededException.class,
+                        e -> assertThat(e.retryAfterSeconds()).isEqualTo(45));
+        clock.advance(Duration.ofSeconds(45));
+        limiter.requireBelow(key, 5, window);
+    }
+
+    @Test
     @DisplayName("Al vencer la ventana el contador vuelve a empezar")
     void windowResets() {
         RateLimitKey key = RateLimitKey.of("resend", "user-1");

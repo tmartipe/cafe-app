@@ -43,10 +43,27 @@ public class RateLimiter {
         Counter counter = counters.increment(key.hash(), now, now.minus(window));
 
         if (counter.hits() > limit) {
-            Instant resetAt = counter.windowStart().plus(window);
-            long retryAfter = (long) Math.ceil(Duration.between(now, resetAt).toMillis() / 1000.0);
-            throw new RateLimitExceededException(retryAfter);
+            throw exceeded(counter, window, now);
         }
+    }
+
+    /**
+     * Falla si la clave ya acumuló {@code limit} intentos en la ventana vigente, sin sumar uno. Sirve para límites
+     * que solo cuentan fallos (ej. login, AUTH-R7): se verifica antes y se llama a {@link #consume} solo al fallar.
+     *
+     * @throws RateLimitExceededException si la clave está bloqueada
+     */
+    public void requireBelow(RateLimitKey key, int limit, Duration window) {
+        Instant now = clock.instant();
+        var counter = counters.find(key.hash(), now.minus(window));
+        if (counter.isPresent() && counter.get().hits() >= limit) {
+            throw exceeded(counter.get(), window, now);
+        }
+    }
+
+    private static RateLimitExceededException exceeded(Counter counter, Duration window, Instant now) {
+        Instant resetAt = counter.windowStart().plus(window);
+        return new RateLimitExceededException((long) Math.ceil(Duration.between(now, resetAt).toMillis() / 1000.0));
     }
 
     /** Borra contadores viejos (cada hora). */

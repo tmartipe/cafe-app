@@ -7,6 +7,7 @@ import mana.mobile.app.data.remote.dto.AppConfigDto
 import mana.mobile.app.data.remote.dto.AuthSessionDto
 import mana.mobile.app.data.remote.dto.DeviceDto
 import mana.mobile.app.data.remote.dto.GoogleLoginRequestDto
+import mana.mobile.app.data.remote.dto.LoginRequestDto
 import mana.mobile.app.data.remote.dto.MemberSummaryDto
 import mana.mobile.app.data.remote.dto.RefreshTokenRequestDto
 import mana.mobile.app.data.remote.dto.RegisterRequestDto
@@ -137,6 +138,19 @@ class ContractDtoTest {
             dto.copy(nonce = "a".repeat(64), device = dto.device.copy(model = "Pixel 8")),
             Contract.MOBILE,
             "GoogleLoginRequest",
+        )
+    }
+
+    @Test
+    fun loginRequestMatchesTheContract() {
+        val dto = Contract.decode(LoginRequestDto.serializer(), Contract.requestExample(Contract.MOBILE, "login"))
+
+        Contract.assertConforms(LoginRequestDto.serializer(), dto, Contract.MOBILE, "LoginRequest")
+        Contract.assertConforms(
+            LoginRequestDto.serializer(),
+            dto.copy(device = dto.device.copy(model = "Pixel 8")),
+            Contract.MOBILE,
+            "LoginRequest",
         )
     }
 

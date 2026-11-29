@@ -1,14 +1,17 @@
 package mana.backend.controller;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.util.UUID;
 import mana.backend.dto.AuthSessionResponse;
 import mana.backend.dto.GoogleLoginRequest;
+import mana.backend.dto.LoginRequest;
 import mana.backend.dto.RefreshTokenRequest;
 import mana.backend.dto.RegisterRequest;
 import mana.backend.dto.TokenPairResponse;
 import mana.backend.dto.VerifyEmailRequest;
 import mana.backend.service.EmailVerificationService;
+import mana.backend.service.LoginService;
 import mana.backend.service.RegistrationService;
 import mana.backend.service.SocialLoginService;
 import mana.backend.service.TokenService;
@@ -30,16 +33,19 @@ class AuthController {
     private final RegistrationService registration;
     private final EmailVerificationService emailVerification;
     private final SocialLoginService socialLogin;
+    private final LoginService login;
 
     AuthController(
             TokenService tokens,
             RegistrationService registration,
             EmailVerificationService emailVerification,
-            SocialLoginService socialLogin) {
+            SocialLoginService socialLogin,
+            LoginService login) {
         this.tokens = tokens;
         this.registration = registration;
         this.emailVerification = emailVerification;
         this.socialLogin = socialLogin;
+        this.login = login;
     }
 
     /** {@code register} (AUTH-R1, R2, R25). Sin bearer. */
@@ -47,6 +53,13 @@ class AuthController {
     @ResponseStatus(HttpStatus.CREATED)
     AuthSessionResponse register(@Valid @RequestBody RegisterRequest request) {
         return AuthSessionResponse.from(registration.register(request.toModel(), request.device().toModel()));
+    }
+
+    /** {@code login} (AUTH-R5, R7, R25): email y contraseña. Sin bearer. */
+    @PostMapping("/login")
+    AuthSessionResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
+        return AuthSessionResponse.from(
+                login.login(request.email(), request.password(), http.getRemoteAddr(), request.device().toModel()));
     }
 
     /** {@code loginWithGoogle} (AUTH-R3, R25): login o registro. Sin bearer. */

@@ -39,6 +39,13 @@
     <string name="register_email_taken">Ya hay una cuenta con ese email. Probá iniciar sesión.</string>
     <string name="register_terms_outdated">Actualizamos los términos y la política de privacidad. Revisalos y aceptalos de nuevo.</string>
     <string name="register_rate_limited">Hiciste demasiados intentos. Probá de nuevo en un rato.</string>
+    <string name="login_title">Iniciá sesión</string>
+    <string name="login_submit">Iniciar sesión</string>
+    <string name="login_error_password">Ingresá tu contraseña.</string>
+    <string name="login_invalid_credentials">El email o la contraseña no son correctos.</string>
+    <string name="login_rate_limited">Hiciste demasiados intentos. Esperá un minuto y probá de nuevo.</string>
+    <string name="login_forgot_password">¿Olvidaste tu contraseña?</string>
+    <string name="login_no_account">¿No tenés cuenta? Creá una</string>
     <string name="error_network">No pudimos conectarnos. Revisá tu conexión y probá de nuevo.</string>
     <string name="back">Volver</string>
 

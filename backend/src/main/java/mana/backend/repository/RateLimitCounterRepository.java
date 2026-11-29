@@ -3,6 +3,7 @@ package mana.backend.repository;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.Optional;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -37,6 +38,13 @@ public class RateLimitCounterRepository {
         return jdbc.queryForObject(INCREMENT_SQL,
                 (rs, n) -> new Counter(rs.getInt("hits"), rs.getObject("window_start", OffsetDateTime.class).toInstant()),
                 bucketKey, nowUtc, expired, expired);
+    }
+
+    /** Contador vigente de la clave, sin sumar un intento: vacío si no hay o si su ventana empezó en {@code expiredBefore} o antes. */
+    public Optional<Counter> find(String bucketKey, Instant expiredBefore) {
+        return jdbc.query("SELECT hits, window_start FROM rate_limit_counter WHERE bucket_key = ? AND window_start > ?",
+                (rs, n) -> new Counter(rs.getInt("hits"), rs.getObject("window_start", OffsetDateTime.class).toInstant()),
+                bucketKey, utc(expiredBefore)).stream().findFirst();
     }
 
     /** Borra los contadores cuya ventana empezó antes de {@code cutoff}. */
