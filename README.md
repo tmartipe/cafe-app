@@ -29,7 +29,7 @@ copy .env.example .env
 docker compose up -d
 
 # 2. Backend → http://localhost:8080/actuator/health
-cd backend; $env:SPRING_PROFILES_ACTIVE="local"; .\gradlew.bat bootRun
+cd backend; .\gradlew.bat bootRunLocal
 
 # 3. BFF → http://127.0.0.1:3001/bff/health
 cd admin-bff; copy .env.example .env; npm install; npm run dev
