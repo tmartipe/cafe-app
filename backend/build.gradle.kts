@@ -61,3 +61,14 @@ tasks.withType<JavaCompile>().configureEach {
 tasks.withType<Test>().configureEach {
     useJUnitPlatform()
 }
+
+// Levanta el backend con el perfil `local` (claves de desarrollo, Mailpit, primer ADMIN y BFF_API_KEY de prueba).
+// Uso: ./gradlew bootRunLocal (necesita `docker compose up -d` en la raíz).
+tasks.register<org.springframework.boot.gradle.tasks.run.BootRun>("bootRunLocal") {
+    group = "application"
+    description = "Corre el backend con el perfil de Spring 'local'."
+    val bootRun = tasks.named<org.springframework.boot.gradle.tasks.run.BootRun>("bootRun").get()
+    mainClass.set(bootRun.mainClass)
+    classpath = bootRun.classpath
+    systemProperty("spring.profiles.active", "local")
+}
