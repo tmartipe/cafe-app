@@ -5,14 +5,14 @@ Spring Boot 4.1 · Java 21 · PostgreSQL 16 · Flyway.
 ## Correr en local
 
 1. Desde la raíz del monorepo: `docker compose up -d`.
-2. Correr `BackendApplication` con el perfil `local`:
+2. Correr el backend con el perfil `local`:
    ```powershell
    cd backend
-   $env:SPRING_PROFILES_ACTIVE="local"; .\gradlew.bat bootRun
+   .\gradlew.bat bootRunLocal
    ```
 3. `http://localhost:8080/actuator/health` debe responder `{"status":"UP"}`.
 
-En IntelliJ: abrir la carpeta `backend/` como proyecto Gradle y agregar `SPRING_PROFILES_ACTIVE=local` a la run configuration.
+En IntelliJ aparece la run configuration **bootRunLocal** (`.run/`), tanto si abrís `backend/` como si abrís la raíz del repo (ahí se llama **backend: bootRunLocal**). Sirve para correr y para debuggear.
 
 ## Tests
 
