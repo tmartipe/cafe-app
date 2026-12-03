@@ -46,6 +46,7 @@ public class TokenService {
     private final DeviceSessionRepository sessions;
     private final AccessTokenIssuer accessTokens;
     private final MemberSecretCipher memberSecrets;
+    private final CashierCodeIndex cashierCodes;
     private final AuthProperties properties;
     private final Clock clock;
 
@@ -53,11 +54,13 @@ public class TokenService {
             DeviceSessionRepository sessions,
             AccessTokenIssuer accessTokens,
             MemberSecretCipher memberSecrets,
+            CashierCodeIndex cashierCodes,
             AuthProperties properties,
             Clock clock) {
         this.sessions = sessions;
         this.accessTokens = accessTokens;
         this.memberSecrets = memberSecrets;
+        this.cashierCodes = cashierCodes;
         this.properties = properties;
         this.clock = clock;
     }
@@ -79,6 +82,9 @@ public class TokenService {
                 now, now, now.plus(properties.mobileRefreshTtl()), null, null, null);
 
         IssuedTokens tokens = store(session, role);
+        if (memberSecret != null) {
+            cashierCodes.invalidate(); // el código de caja del dispositivo nuevo sirve de inmediato (PTS-R5)
+        }
         return new IssuedSession(session.id(), tokens, memberSecret == null ? null : Secrets.base32(memberSecret));
     }
 

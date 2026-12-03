@@ -10,7 +10,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -22,14 +25,21 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 import mana.mobile.app.KeepScreenBright
+import mana.mobile.app.domain.card.CashierCode
 import mana.mobile.app.domain.card.QrCode
 import mana.mobile.app.domain.card.Totp
 import mana.mobile.app.presentation.card.MemberCardUiState
 import mana.mobile.app.resources.Res
 import mana.mobile.app.resources.back
+import mana.mobile.app.resources.card_cashier_changes_in
+import mana.mobile.app.resources.card_cashier_code_description
+import mana.mobile.app.resources.card_cashier_code_label
 import mana.mobile.app.resources.card_hint
 import mana.mobile.app.resources.card_member_number
 import mana.mobile.app.resources.card_no_secret
@@ -40,14 +50,16 @@ import mana.mobile.app.ui.theme.ManaColors
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * "Mi tarjeta" (SCRUM-72): QR rotativo para mostrar en caja (PTS-R1, NF3), barra de 30 s, número de socio de respaldo
- * y brillo al máximo mientras está abierta (PTS-R2). Funciona sin conexión.
+ * "Mi tarjeta" (SCRUM-72, SCRUM-75): QR rotativo para mostrar en caja (PTS-R1, NF3) con su barra de 30 s y, debajo,
+ * el código de caja de 8 dígitos para dictar si no se puede escanear (PTS-R1b), con su barra de 3 min. El número de
+ * socio es solo informativo: no sirve para identificarse en caja (PTS-R5c). Brillo al máximo mientras está abierta
+ * (PTS-R2). Funciona sin conexión.
  */
 @Composable
 fun MemberCardScreen(state: MemberCardUiState, onBack: () -> Unit, modifier: Modifier = Modifier) {
     KeepScreenBright()
     Column(
-        modifier = modifier.fillMaxSize().padding(24.dp),
+        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -89,11 +101,46 @@ fun MemberCardScreen(state: MemberCardUiState, onBack: () -> Unit, modifier: Mod
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+
+        state.cashierCode?.let { code -> CashierCodeBlock(code, state.cashierSecondsLeft) }
+
         Text(
             stringResource(Res.string.card_member_number, state.memberNumber.toString()),
-            style = MaterialTheme.typography.titleLarge,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
+}
+
+/** Código de caja en grupos de 4, grande y monoespaciado para dictarlo sin errores (PTS-R1b). */
+@Composable
+private fun CashierCodeBlock(code: String, secondsLeft: Int) {
+    HorizontalDivider(modifier = Modifier.widthIn(max = 360.dp).fillMaxWidth())
+    Text(
+        stringResource(Res.string.card_cashier_code_label),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+    )
+    // El lector de pantalla lo lee dígito por dígito ("4 8 2 9 1 3 0 7"), no como un número.
+    val description = stringResource(Res.string.card_cashier_code_description, code.toList().joinToString(" "))
+    Text(
+        CashierCode.format(code),
+        modifier = Modifier.semantics { contentDescription = description },
+        style = MaterialTheme.typography.displaySmall,
+        fontFamily = FontFamily.Monospace,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = 2.sp,
+    )
+    LinearProgressIndicator(
+        progress = { secondsLeft / CashierCode.STEP_SECONDS.toFloat() },
+        modifier = Modifier.widthIn(max = 240.dp).fillMaxWidth(),
+    )
+    Text(
+        stringResource(Res.string.card_cashier_changes_in, CashierCode.formatSecondsLeft(secondsLeft)),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 /** Dibuja los módulos con la zona silenciosa de 4 módulos que pide el estándar. */

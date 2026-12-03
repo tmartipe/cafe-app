@@ -138,11 +138,6 @@ public class AppUserRepository {
         return jdbc.query(SCANNED_SELECT + " WHERE u.id = ?", SCANNED_MAPPER, id).stream().findFirst();
     }
 
-    /** Socio por número de socio, para el ingreso manual en caja (PTS-R5). */
-    public Optional<ScannedMember> findScannedMemberByNumber(long memberNumber) {
-        return jdbc.query(SCANNED_SELECT + " WHERE u.member_number = ?", SCANNED_MAPPER, memberNumber).stream().findFirst();
-    }
-
     /** Busca por email (citext: sin distinguir mayúsculas) y bloquea la fila hasta el fin de la transacción. */
     public Optional<MemberAccount> findByEmailForUpdate(String email) {
         return jdbc.query("""

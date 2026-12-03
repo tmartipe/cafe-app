@@ -1,8 +1,8 @@
 package mana.mobile.app.domain.card
 
 /**
- * TOTP del código de socio (architecture.md §4): RFC 6238 sobre HOTP (RFC 4226) con HMAC-SHA1, 6 dígitos y pasos
- * de 30 segundos. Sin dependencias: SHA-1 y HMAC están acá y se prueban con los vectores de RFC 3174, 2202 y 6238,
+ * TOTP del código de socio (architecture.md §4): RFC 6238 sobre HOTP (RFC 4226) con HMAC-SHA1. Por defecto, 6 dígitos
+ * y pasos de 30 segundos (el QR); el código de caja usa la variante de 8 dígitos ([CashierCode]). Sin dependencias: SHA-1 y HMAC están acá y se prueban con los vectores de RFC 3174, 2202 y 6238,
  * los mismos que usa el backend.
  */
 object Totp {
@@ -14,7 +14,9 @@ object Totp {
     /** Segundos que le quedan al código actual (1..30). */
     fun secondsLeft(epochSeconds: Long): Int = (STEP_SECONDS - epochSeconds.mod(STEP_SECONDS)).toInt()
 
-    fun code(secret: ByteArray, step: Long): String {
+    /** Código de [digits] dígitos (6 a 8, con ceros a la izquierda) para ese paso. */
+    fun code(secret: ByteArray, step: Long, digits: Int = DIGITS): String {
+        require(digits in 6..8) { "digits fuera de rango: $digits" }
         val counter = ByteArray(8) { i -> (step ushr (56 - 8 * i)).toByte() }
         val hash = Hmac.sha1(secret, counter)
         val offset = hash[hash.size - 1].toInt() and 0x0f
@@ -22,7 +24,9 @@ object Totp {
             ((hash[offset + 1].toInt() and 0xff) shl 16) or
             ((hash[offset + 2].toInt() and 0xff) shl 8) or
             (hash[offset + 3].toInt() and 0xff)
-        return (binary % 1_000_000).toString().padStart(DIGITS, '0')
+        var modulus = 1
+        repeat(digits) { modulus *= 10 }
+        return (binary % modulus).toString().padStart(digits, '0')
     }
 }
 

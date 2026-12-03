@@ -38,6 +38,7 @@ public final class ErrorCodes {
     public static final String MEMBER_CODE_INVALID = "MEMBER_CODE_INVALID";
     public static final String MEMBER_CODE_EXPIRED = "MEMBER_CODE_EXPIRED";
     public static final String MEMBER_CODE_ALREADY_USED = "MEMBER_CODE_ALREADY_USED";
+    public static final String MEMBER_CODE_AMBIGUOUS = "MEMBER_CODE_AMBIGUOUS";
     public static final String MEMBER_NOT_FOUND = "MEMBER_NOT_FOUND";
     public static final String MEMBER_DISABLED = "MEMBER_DISABLED";
     public static final String SCAN_SESSION_NOT_FOUND = "SCAN_SESSION_NOT_FOUND";

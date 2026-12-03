@@ -13,6 +13,7 @@ import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import mana.backend.TestcontainersConfiguration;
+import mana.backend.common.crypto.CashierCode;
 import mana.backend.common.crypto.Totp;
 import mana.backend.model.ClientPlatform;
 import mana.backend.model.DeviceInfo;
@@ -32,7 +33,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
-/** SCRUM-71: identificar al socio en caja con el QR o el número de socio (PTS-R1, R3–R5). */
+/** SCRUM-71, SCRUM-74: identificar al socio en caja con el QR o el código de caja de 8 dígitos (PTS-R1, R3–R5c, NF4). */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import({TestcontainersConfiguration.class, MutableClockConfig.class})
 class ScanSessionFlowTest {
@@ -141,20 +142,117 @@ class ScanSessionFlowTest {
     }
 
     @Test
-    @DisplayName("PTS-R5: con el número de socio abre una sesión MANUAL; un número inexistente da 404")
-    void manualEntry() throws Exception {
+    @DisplayName("PTS-R5: el código de caja vigente abre una sesión CODE con la ficha del socio")
+    void opensWithCashierCode() throws Exception {
+        String code = cashierCode(0);
+        HttpResponse<String> response = scan(code.substring(0, 4) + " " + code.substring(4)); // como lo dicta el socio
+
+        assertThat(response.statusCode()).isEqualTo(201);
+        assertThat(response.body()).contains("\"method\":\"CODE\"").contains("\"firstName\":\"Ana\"");
+        assertThat(jdbc.queryForObject("SELECT method FROM member_scan_session WHERE id = ?::uuid", String.class,
+                field(response, "scanSessionId"))).isEqualTo("CODE");
+    }
+
+    @Test
+    @DisplayName("PTS-R4: el código de caja vale en el paso actual y el anterior; el mismo código abre una sola sesión")
+    void cashierCodeWindowAndReplay() throws Exception {
+        String previous = cashierCode(-1);
+        String stale = cashierCode(-2);
+
+        assertThat(scan(previous).statusCode()).isEqualTo(201);
+        HttpResponse<String> replay = scan(previous);
+        HttpResponse<String> old = scan(stale);
+
+        assertThat(replay.statusCode()).isEqualTo(409);
+        assertThat(replay.body()).contains("\"code\":\"MEMBER_CODE_ALREADY_USED\"");
+        assertThat(old.statusCode()).isEqualTo(422);
+        assertThat(old.body()).contains("\"code\":\"MEMBER_CODE_EXPIRED\"");
+    }
+
+    @Test
+    @DisplayName("PTS-R4: un dispositivo que cerró sesión deja de servir; una cuenta desactivada se avisa")
+    void cashierCodeRevokedOrDisabled() throws Exception {
+        String code = cashierCode(0);
+        TestUsers.setStatus(jdbc, member, "DISABLED");
+        HttpResponse<String> disabled = scan(code);
+        TestUsers.setStatus(jdbc, member, "ACTIVE");
+        jdbc.update("UPDATE device_session SET revoked_at = now(), revoked_reason = 'LOGOUT' WHERE user_id = ?", member);
+        HttpResponse<String> loggedOut = scan(code);
+
+        assertThat(disabled.statusCode()).isEqualTo(422);
+        assertThat(disabled.body()).contains("\"code\":\"MEMBER_DISABLED\"");
+        assertThat(loggedOut.statusCode()).isEqualTo(422);
+        assertThat(loggedOut.body()).contains("\"code\":\"MEMBER_CODE_EXPIRED\"");
+    }
+
+    @Test
+    @DisplayName("PTS-R5b: si el código coincide con dos socios no abre sesión")
+    void ambiguousCashierCode() throws Exception {
+        UUID other = TestUsers.insert(jdbc, UserRole.CUSTOMER);
+        tokens.issueMobileSession(other, UserRole.CUSTOMER, new DeviceInfo(UUID.randomUUID(), ClientPlatform.IOS, "iPhone"));
+        // Fuerza la colisión: el otro socio queda con el mismo member_secret que Ana.
+        jdbc.update("""
+                UPDATE device_session SET member_secret_enc =
+                  (SELECT member_secret_enc FROM device_session WHERE user_id = ? AND revoked_at IS NULL LIMIT 1)
+                WHERE user_id = ?""", member, other);
+
+        HttpResponse<String> response = scan(cashierCode(0));
+
+        assertThat(response.statusCode()).isEqualTo(409);
+        assertThat(response.body()).contains("\"code\":\"MEMBER_CODE_AMBIGUOUS\"");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM member_scan_session WHERE member_id IN (?, ?)", Integer.class,
+                member, other)).isZero();
+    }
+
+    @Test
+    @DisplayName("PTS-R5c: el número de socio no abre una sesión de escaneo")
+    void memberNumberDoesNotOpen() throws Exception {
         long number = jdbc.queryForObject("SELECT member_number FROM app_user WHERE id = ?", Long.class, member);
 
-        HttpResponse<String> manual = admin("POST", "/scan-sessions", "{\"memberNumber\":" + number + "}", staffToken);
-        HttpResponse<String> missing = admin("POST", "/scan-sessions", "{\"memberNumber\":999999999}", staffToken);
-        HttpResponse<String> both = admin("POST", "/scan-sessions", "{\"memberNumber\":" + number + ",\"code\":\"" + code(0) + "\"}", staffToken);
+        HttpResponse<String> asCode = scan(Long.toString(number));
+        HttpResponse<String> legacy = admin("POST", "/scan-sessions", "{\"memberNumber\":" + number + "}", staffToken);
 
-        assertThat(manual.statusCode()).isEqualTo(201);
-        assertThat(manual.body()).contains("\"method\":\"MANUAL\"");
-        assertThat(jdbc.queryForObject("SELECT method FROM member_scan_session WHERE id = ?::uuid", String.class,
-                field(manual, "scanSessionId"))).isEqualTo("MANUAL");
-        assertThat(missing.statusCode()).isEqualTo(404);
-        assertThat(both.statusCode()).isEqualTo(400);
+        assertThat(asCode.statusCode()).isEqualTo(422);
+        assertThat(asCode.body()).contains("\"code\":\"MEMBER_CODE_INVALID\"");
+        assertThat(legacy.statusCode()).isEqualTo(400);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM member_scan_session WHERE member_id = ?", Integer.class, member))
+                .isZero();
+    }
+
+    @Test
+    @DisplayName("PTS-NF4: 5 códigos rechazados bloquean el ingreso por código 10 min; el QR sigue funcionando")
+    void shortLockout() throws Exception {
+        for (int i = 0; i < 5; i++) {
+            assertThat(scan(wrongCashierCode()).statusCode()).isEqualTo(422);
+        }
+
+        HttpResponse<String> blocked = scan(cashierCode(0));
+        HttpResponse<String> qr = scan(code(0));
+        clock.advance(Duration.ofMinutes(10));
+        HttpResponse<String> afterWindow = scan(cashierCode(0));
+
+        assertThat(blocked.statusCode()).isEqualTo(429);
+        assertThat(blocked.headers().firstValue("Retry-After")).isPresent();
+        assertThat(qr.statusCode()).isEqualTo(201);
+        assertThat(afterWindow.statusCode()).isEqualTo(201);
+    }
+
+    @Test
+    @DisplayName("PTS-NF4: 20 códigos rechazados en 24 h bloquean el ingreso por código hasta que vence la ventana")
+    void dailyLockout() throws Exception {
+        for (int batch = 0; batch < 4; batch++) {
+            for (int i = 0; i < 5; i++) {
+                assertThat(scan(wrongCashierCode()).statusCode()).isEqualTo(422);
+            }
+            clock.advance(Duration.ofMinutes(10));
+        }
+
+        HttpResponse<String> blocked = scan(cashierCode(0));
+        clock.advance(Duration.ofHours(24)); // la ventana de 24 h arranca con el primer rechazo
+        HttpResponse<String> nextDay = scan(cashierCode(0));
+
+        assertThat(blocked.statusCode()).isEqualTo(429);
+        assertThat(nextDay.statusCode()).isEqualTo(201);
     }
 
     @Test
@@ -164,7 +262,7 @@ class ScanSessionFlowTest {
         clock.advance(Duration.ofMinutes(5));
 
         HttpResponse<String> expired = admin("GET", "/scan-sessions/" + id, null, staffToken);
-        HttpResponse<String> anonymous = admin("POST", "/scan-sessions", "{\"memberNumber\":1}", null);
+        HttpResponse<String> anonymous = admin("POST", "/scan-sessions", "{\"code\":\"" + cashierCode(0) + "\"}", null);
 
         assertThat(expired.statusCode()).isEqualTo(404);
         assertThat(expired.body()).contains("\"code\":\"SCAN_SESSION_NOT_FOUND\"");
@@ -176,6 +274,26 @@ class ScanSessionFlowTest {
     private String code(int stepOffset) {
         long step = Totp.step(clock.instant().getEpochSecond()) + stepOffset;
         return "CAFE1:" + member + ":" + Totp.code(secret, step);
+    }
+
+    /** Código de caja del teléfono de Ana, desplazado {@code stepOffset} pasos de 180 s. */
+    private String cashierCode(int stepOffset) {
+        long step = CashierCode.step(clock.instant().getEpochSecond()) + stepOffset;
+        return CashierCode.code(CashierCode.deriveKey(secret), step);
+    }
+
+    /** Un código de 8 dígitos que no es el de Ana en ningún paso aceptado. */
+    private String wrongCashierCode() {
+        for (int n = 0; ; n++) {
+            String candidate = "%08d".formatted(n);
+            boolean anas = false;
+            for (int offset = -1; offset <= 1; offset++) {
+                anas |= candidate.equals(cashierCode(offset));
+            }
+            if (!anas) {
+                return candidate;
+            }
+        }
     }
 
     private HttpResponse<String> scan(String code) throws Exception {

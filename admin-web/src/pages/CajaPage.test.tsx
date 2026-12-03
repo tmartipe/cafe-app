@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { routes } from "../router";
-import { parseScanInput } from "../scan";
+import { formatScanInput, isCompleteCashierCode, parseScanInput } from "../scan";
 
 const staff = { id: "s1", email: "staff@mana.local", firstName: "Sol", role: "STAFF", mustChangePassword: false };
 const scanSession = {
@@ -43,7 +43,7 @@ describe("Caja", () => {
     const fetchMock = stubBff(() => json(scanSession, 201));
     renderCaja();
 
-    const input = await screen.findByLabelText("Escaneá el código del socio o tipeá su número");
+    const input = await screen.findByLabelText("Escaneá el QR del socio o tipeá su código de caja");
     fireEvent.change(input, { target: { value: "CAFE1:0193-ana:482913" } });
     fireEvent.submit(input);
 
@@ -56,17 +56,46 @@ describe("Caja", () => {
     expect(new Headers(call?.[1]?.headers).get("X-CSRF-Token")).toBe("csrf-1");
   });
 
-  it("con un número tipeado busca por número de socio", async () => {
-    const fetchMock = stubBff(() => json({ ...scanSession, method: "MANUAL" }, 201));
+  it("el código de caja se agrupa de a 4 y se envía solo al completar el octavo dígito", async () => {
+    const fetchMock = stubBff(() => json({ ...scanSession, method: "CODE" }, 201));
     renderCaja();
 
-    const input = await screen.findByLabelText("Escaneá el código del socio o tipeá su número");
-    fireEvent.change(input, { target: { value: " 10234 " } });
+    const input = await screen.findByLabelText("Escaneá el QR del socio o tipeá su código de caja");
+    fireEvent.change(input, { target: { value: "48291" } });
+    expect(input).toHaveValue("4829 1");
+    expect(fetchMock.mock.calls.some(([url]) => url === "/bff/api/scan-sessions")).toBe(false);
+    fireEvent.change(input, { target: { value: "4829 1307" } });
+
+    expect(await screen.findByText("Código de caja")).toBeInTheDocument();
+    const call = fetchMock.mock.calls.find(([url]) => url === "/bff/api/scan-sessions");
+    expect(JSON.parse(String(call?.[1]?.body))).toEqual({ code: "48291307" });
+  });
+
+  it("el número de socio no busca: pide el código de caja", async () => {
+    const fetchMock = stubBff(() => json(scanSession, 201));
+    renderCaja();
+
+    const input = await screen.findByLabelText("Escaneá el QR del socio o tipeá su código de caja");
+    fireEvent.change(input, { target: { value: "10234" } });
     fireEvent.click(screen.getByRole("button", { name: "Buscar socio" }));
 
-    expect(await screen.findByText("Ingreso manual")).toBeInTheDocument();
-    const call = fetchMock.mock.calls.find(([url]) => url === "/bff/api/scan-sessions");
-    expect(JSON.parse(String(call?.[1]?.body))).toEqual({ memberNumber: 10234 });
+    expect(await screen.findByRole("alert")).toHaveTextContent("el número de socio no sirve");
+    expect(fetchMock.mock.calls.some(([url]) => url === "/bff/api/scan-sessions")).toBe(false);
+  });
+
+  it("con el ingreso por código bloqueado avisa cuántos minutos faltan", async () => {
+    stubBff(() =>
+      new Response(JSON.stringify({ title: "Demasiados intentos. Probá de nuevo en un rato.", status: 429, code: "RATE_LIMITED" }), {
+        status: 429,
+        headers: { "Content-Type": "application/problem+json", "Retry-After": "250" },
+      }),
+    );
+    renderCaja();
+
+    const input = await screen.findByLabelText("Escaneá el QR del socio o tipeá su código de caja");
+    fireEvent.change(input, { target: { value: "00000000" } });
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Probá de nuevo en 5 min o escaneá el QR");
   });
 
   it("muestra el mensaje del backend si el código venció", async () => {
@@ -78,16 +107,28 @@ describe("Caja", () => {
     );
     renderCaja();
 
-    const input = await screen.findByLabelText("Escaneá el código del socio o tipeá su número");
+    const input = await screen.findByLabelText("Escaneá el QR del socio o tipeá su código de caja");
     fireEvent.change(input, { target: { value: "CAFE1:0193-ana:000000" } });
     fireEvent.submit(input);
 
     expect(await screen.findByRole("alert")).toHaveTextContent("El código venció.");
   });
 
-  it("parseScanInput distingue código, número y basura", () => {
+  it("parseScanInput distingue QR, código de caja, número de socio y basura", () => {
     expect(parseScanInput("cafe1:abc:123456")).toEqual({ code: "cafe1:abc:123456" });
-    expect(parseScanInput("10234")).toEqual({ memberNumber: 10234 });
+    expect(parseScanInput(" 4829 1307 ")).toEqual({ code: "48291307" });
+    expect(parseScanInput("4829-1307")).toEqual({ code: "48291307" });
+    expect(parseScanInput("10234")).toBeNull();
+    expect(parseScanInput("482913071")).toBeNull();
     expect(parseScanInput("https://manacafe.com")).toBeNull();
+  });
+
+  it("formatScanInput agrupa dígitos y no toca lo que tipea el lector", () => {
+    expect(formatScanInput("48291307")).toBe("4829 1307");
+    expect(formatScanInput("4829 13079")).toBe("4829 1307");
+    expect(formatScanInput("482")).toBe("482");
+    expect(formatScanInput("CAFE1:abc")).toBe("CAFE1:abc");
+    expect(isCompleteCashierCode("4829 1307")).toBe(true);
+    expect(isCompleteCashierCode("4829 130")).toBe(false);
   });
 });

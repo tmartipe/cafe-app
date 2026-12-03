@@ -51,7 +51,7 @@ Los socios suman puntos por cada compra y los canjean por premios del catálogo 
 - **PTS-NF1.** Escanear y sumar puntos DEBERÁ resolverse en menos de 1 segundo (p95) del lado del servidor. Es una operación de mostrador.
 - **PTS-NF2.** Dos cargas o canjes concurrentes sobre el mismo socio NO DEBERÁN producir un saldo inconsistente.
 - **PTS-NF3.** El QR DEBERÁ ser legible por lectores 2D comunes con nivel de corrección de errores M.
-- **PTS-NF4.** Adivinar un código de caja DEBERÁ ser impráctico: SI un staff acumula 5 códigos de caja rechazados en 10 minutos, ENTONCES EL sistema DEBERÁ bloquearle el ingreso por código durante 10 minutos (`429`); SI acumula 20 en el día, ENTONCES DEBERÁ bloqueárselo hasta el día siguiente y registrar un evento de auditoría. El escaneo de QR no se bloquea.
+- **PTS-NF4.** Adivinar un código de caja DEBERÁ ser impráctico: SI un staff acumula 5 códigos de caja rechazados en una ventana de 10 minutos, ENTONCES EL sistema DEBERÁ bloquearle el ingreso por código hasta que termine esa ventana (`429` con `Retry-After`); SI acumula 20 en una ventana de 24 horas, ENTONCES DEBERÁ bloqueárselo hasta que termine esa ventana y registrar un evento de auditoría. Las ventanas empiezan con el primer rechazo. El escaneo de QR no se bloquea.
 
 ## Fuera de alcance
 - Integración automática con el sistema de punto de venta (POS). El staff carga el monto a mano. Se evalúa en una fase futura.

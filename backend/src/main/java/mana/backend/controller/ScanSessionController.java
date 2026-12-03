@@ -32,9 +32,7 @@ class ScanSessionController {
     @ResponseStatus(HttpStatus.CREATED)
     ScanSessionResponse open(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ScanSessionRequest request) {
         UUID staffId = UUID.fromString(jwt.getSubject());
-        return ScanSessionResponse.from(request.code() != null
-                ? scanSessions.openWithCode(staffId, request.code())
-                : scanSessions.openManual(staffId, request.memberNumber()));
+        return ScanSessionResponse.from(scanSessions.open(staffId, request.code()));
     }
 
     /** {@code getScanSession}. */

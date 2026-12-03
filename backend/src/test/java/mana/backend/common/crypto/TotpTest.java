@@ -26,6 +26,20 @@ class TotpTest {
         assertThat(Totp.code(SECRET, Totp.step(epochSeconds))).isEqualTo(expected);
     }
 
+    @ParameterizedTest(name = "t={0} → {1}")
+    @DisplayName("RFC 6238: códigos de 8 dígitos (los del apéndice B, sin recortar)")
+    @CsvSource({
+        "59, 94287082",
+        "1111111109, 07081804",
+        "1111111111, 14050471",
+        "1234567890, 89005924",
+        "2000000000, 69279037",
+        "20000000000, 65353130",
+    })
+    void rfc6238EightDigits(long epochSeconds, String expected) {
+        assertThat(Totp.code(SECRET, Totp.step(epochSeconds), 8)).isEqualTo(expected);
+    }
+
     @ParameterizedTest
     @CsvSource({"287082, 287082, true", "287082, 287083, false", "287082, 28708, false"})
     void matchesInConstantTime(String expected, String provided, boolean result) {

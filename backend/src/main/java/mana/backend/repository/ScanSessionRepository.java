@@ -9,7 +9,7 @@ import mana.backend.model.ScanMethod;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
-/** Acceso a {@code member_scan_session} (migración V8). */
+/** Acceso a {@code member_scan_session} (migraciones V8 y V9). */
 @Repository
 public class ScanSessionRepository {
 
@@ -20,13 +20,15 @@ public class ScanSessionRepository {
     }
 
     /**
-     * @throws org.springframework.dao.DuplicateKeyException si ese {@code (socio, paso TOTP)} ya abrió una sesión (PTS-R4)
+     * @param codeStep paso aceptado: de 30 s si es QR, de 180 s si es código de caja
+     * @throws org.springframework.dao.DuplicateKeyException si ese {@code (socio, método, paso)} ya abrió una sesión
+     *     (PTS-R4)
      */
-    public void insert(UUID id, UUID memberId, UUID staffId, ScanMethod method, Long totpStep, Instant createdAt, Instant expiresAt) {
+    public void insert(UUID id, UUID memberId, UUID staffId, ScanMethod method, long codeStep, Instant createdAt, Instant expiresAt) {
         jdbc.update("""
-                INSERT INTO member_scan_session (id, member_id, staff_id, method, totp_step, created_at, expires_at)
+                INSERT INTO member_scan_session (id, member_id, staff_id, method, code_step, created_at, expires_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?)
-                """, id, memberId, staffId, method.name(), totpStep, utc(createdAt), utc(expiresAt));
+                """, id, memberId, staffId, method.name(), codeStep, utc(createdAt), utc(expiresAt));
     }
 
     /** Sesión vigente: socio, método y vencimiento. Vacío si no existe o venció. */

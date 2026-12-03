@@ -31,12 +31,6 @@ create table member_scan_session (
   unique (member_id, method, code_step)      -- PTS-R4: cada código abre una sola sesión
 );
 
-create table cashier_code_failure (          -- PTS-NF4: intentos fallidos de código de caja
-  staff_id    uuid not null,
-  failed_at   timestamptz not null
-);
-create index on cashier_code_failure (staff_id, failed_at);
-
 create table points_ledger (                 -- append-only (constitution P2)
   id              uuid primary key,
   member_id       uuid not null,
@@ -108,8 +102,8 @@ pasos aceptados(now):
   [s-1, s]  +  [s+1] si now >= (s+1)*180 - 30      // tolerancia de 30 s de reloj adelantado
 
 validateCashierCode(code8):
-  si no son 8 dígitos → MEMBER_CODE_INVALID (cuenta como intento fallido)
   si el staff está bloqueado (NF4) → 429 con Retry-After
+  si no son 8 dígitos → registrar falla → MEMBER_CODE_INVALID
   candidatos = para cada paso aceptado: índice[paso].get(code8)    // set de member_id
   sin candidatos → registrar falla → MEMBER_CODE_EXPIRED
   más de un member_id distinto → MEMBER_CODE_AMBIGUOUS (no cuenta como falla)
@@ -117,14 +111,15 @@ validateCashierCode(code8):
            → insertar member_scan_session(member, 'CODE', paso) → si viola unique → MEMBER_CODE_ALREADY_USED
 ```
 
-**Índice por paso.** El backend no recibe el `member_id`, así que tiene que encontrar al socio a partir del código. Para cada paso arma en memoria un mapa `code8 → {member_id}`: descifra el `member_secret` de cada `device_session` activa de socios, deriva `cashier_key` y calcula el código. Con 10.000 dispositivos son 10.000 HMAC (unos pocos ms).
-- Se arma al primer uso del paso y se guarda en una cache con los pasos `s-1`, `s` y `s+1` (Caffeine, expira a los 10 min).
-- Al abrir o revocar una `device_session` se invalida la cache, para que un dispositivo recién logueado funcione de inmediato y uno revocado deje de funcionar.
-- El backend hoy corre en una sola instancia. Si se escala a varias, cada una arma su propio índice (es determinístico) y la invalidación pasa por un evento.
+**Índice por paso** (`CashierCodeIndex`). El backend no recibe el `member_id`, así que tiene que encontrar al socio a partir del código. Para cada paso arma en memoria un mapa `code8 → {member_id}`: descifra el `member_secret` de cada `device_session` mobile activa de socios no eliminados, deriva `cashier_key` y calcula el código. Con 10.000 dispositivos son 10.000 descifrados y HMAC (unos pocos ms).
+- Se arma al primer uso del paso y se descartan los pasos que salieron de la ventana.
+- **Dispositivo nuevo:** al abrir una sesión mobile de socio, `TokenService` invalida el índice (después del commit), así el código funciona de inmediato. Además, si un código no aparece y el índice de ese paso tiene más de 5 s, se rearma una vez: cubre otra instancia del backend.
+- **Dispositivo revocado:** cada candidato se confirma recalculando el código con los secretos activos del socio en ese momento, así un logout deja de servir al instante sin invalidar nada.
+- El backend hoy corre en una sola instancia. Si se escala a varias, cada una arma su propio índice (es determinístico) y el rearmado por fallo cubre los logins hechos en otra instancia.
 
 **Colisiones.** Con N dispositivos y 10⁸ códigos posibles, la chance de que el código de un socio coincida con el de otro en el mismo paso es ≈ N/10⁸: con 10.000 dispositivos, 1 de cada 10.000 ingresos por código. En ese caso se responde `MEMBER_CODE_AMBIGUOUS` y el socio muestra el código siguiente o el QR. Los dispositivos de un mismo socio que coinciden no son ambigüedad.
 
-**Adivinar un código (NF4).** Un código al azar coincide con algún socio con probabilidad ≈ 2N/10⁸ (dos pasos aceptados): 1 en 5.000 con 10.000 dispositivos. Con el tope de 20 fallas diarias por staff, la chance de acertar en un día es ≈ 0,4 %, y cada intento queda auditado con el `staff_id`. Las fallas se registran en `cashier_code_failure`; un job diario borra las de más de 2 días.
+**Adivinar un código (NF4).** Un código al azar coincide con algún socio con probabilidad ≈ 2N/10⁸ (dos pasos aceptados): 1 en 5.000 con 10.000 dispositivos. Con el tope de 20 fallas en 24 h por staff, la chance de acertar en un día es ≈ 0,4 %, y cada rechazo queda en el log con el `staff_id`. Los dos topes usan el `RateLimiter` existente (claves `cashier-code-10m` y `cashier-code-day`, solo cuentan rechazos), y al llegar al tope de 24 h se registra un `WARN` de auditoría. Un código ambiguo, ya usado o de una cuenta desactivada no cuenta como rechazo: el código existe.
 
 ## API mobile (`/api/mobile/v1`)
 
@@ -198,6 +193,6 @@ Es un `reward` con `stamps` (N). En el catálogo mobile se devuelve `stamps` y l
 
 ## Admin web
 - **Pantalla "Caja"** con un único flujo: escanear (cámara del navegador con `BarcodeDetector` o lector USB que tipea) **o tipear el código de caja de 8 dígitos** → ficha del socio → acciones (sumar puntos, canjear premio, créditos, cupones).
-- El campo de código acepta solo dígitos, los agrupa de a 4 mientras se tipea y envía al completar el octavo. No hay campo de número de socio.
+- Es el mismo campo que usa el lector USB: si lo tipeado es numérico, lo agrupa de a 4 ("4829 1307"), corta en 8 dígitos y envía solo al completar el octavo; si empieza con `CAFE1:` lo deja como viene. No hay campo de número de socio: tipear el número muestra "el número de socio no sirve".
 - Mensajes: código vencido o inexistente → "Código incorrecto o vencido. Pedile el código que ve ahora en la app"; ambiguo → "Pedile al socio el próximo código o escaneá el QR"; bloqueo → "Demasiados códigos incorrectos. Probá de nuevo en X min o escaneá el QR".
 - Un contador visible muestra el tiempo restante de la sesión de escaneo.

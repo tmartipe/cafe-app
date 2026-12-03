@@ -4,7 +4,7 @@ import { ApiError, openScanSession, type ScanSession } from "../api";
 import { useSession } from "../session";
 import { strings } from "../strings";
 import { CameraScanner, isCameraScanSupported } from "./CameraScanner";
-import { parseScanInput } from "../scan";
+import { formatScanInput, isCompleteCashierCode, parseScanInput } from "../scan";
 
 function useSecondsLeft(expiresAt: string | undefined): number {
   const [now, setNow] = useState(() => Date.now());
@@ -20,9 +20,20 @@ function formatCountdown(seconds: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
+/** Mensaje de un rechazo: el título del backend, salvo el bloqueo por códigos incorrectos (PTS-NF4). */
+function scanErrorMessage(error: unknown): string {
+  if (!(error instanceof ApiError) || error.status === 0) return strings.loginNetwork;
+  if (error.status === 429 && error.retryAfterSeconds) {
+    return strings.cajaLockedOut(Math.max(1, Math.ceil(error.retryAfterSeconds / 60)));
+  }
+  return error.message;
+}
+
 /**
- * Caja (SCRUM-73, PTS-R3–R5): el campo queda enfocado para el lector USB (tipea el QR y Enter); también se puede
- * escanear con la cámara o tipear el número de socio. Muestra la ficha del socio y cuánto le queda a la sesión.
+ * Caja (SCRUM-73, SCRUM-76, PTS-R3–R5c): el campo queda enfocado para el lector USB (tipea el QR y Enter); también se
+ * puede escanear con la cámara o tipear el código de caja de 8 dígitos que muestra la app, que se envía solo al
+ * completar el octavo dígito. El número de socio no sirve para identificar. Muestra la ficha del socio y cuánto le
+ * queda a la sesión.
  */
 export function CajaPage() {
   const session = useSession();
@@ -31,7 +42,7 @@ export function CajaPage() {
   const [invalid, setInvalid] = useState(false);
   const [camera, setCamera] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
-  const scan = useMutation({ mutationFn: (body: { code: string } | { memberNumber: number }) => openScanSession(csrfToken, body) });
+  const scan = useMutation({ mutationFn: (body: { code: string }) => openScanSession(csrfToken, body) });
   const scanSession = scan.data;
   const secondsLeft = useSecondsLeft(scanSession?.expiresAt);
   const expired = scanSession !== undefined && secondsLeft === 0;
@@ -66,7 +77,11 @@ export function CajaPage() {
             autoComplete="off"
             value={input}
             placeholder={strings.cajaInputPlaceholder}
-            onChange={(event) => setInput(event.target.value)}
+            onChange={(event) => {
+              const value = formatScanInput(event.target.value);
+              if (isCompleteCashierCode(value) && !scan.isPending) submit(value);
+              else setInput(value);
+            }}
           />
         </label>
         <div className="caja__actions">
@@ -97,7 +112,7 @@ export function CajaPage() {
       )}
       {scan.isError && (
         <p role="alert" className="login__error">
-          {scan.error instanceof ApiError && scan.error.status !== 0 ? scan.error.message : strings.loginNetwork}
+          {scanErrorMessage(scan.error)}
         </p>
       )}
 
@@ -126,7 +141,7 @@ function MemberCard({
           <h2>{name}</h2>
           <p>
             {strings.cajaMemberNumber} {member.memberNumber}
-            {scanSession.method === "MANUAL" && <span className="caja__tag">{strings.cajaManual}</span>}
+            {scanSession.method === "CODE" && <span className="caja__tag">{strings.cajaByCode}</span>}
             {!member.emailVerified && <span className="caja__tag caja__tag--warn">{strings.cajaEmailNotVerified}</span>}
           </p>
         </div>

@@ -6,10 +6,12 @@ import java.time.Instant;
 import java.util.List;
 import java.util.OptionalLong;
 import java.util.UUID;
+import mana.backend.common.crypto.CashierCode;
 import mana.backend.common.crypto.Totp;
 import mana.backend.common.id.UuidV7;
 import mana.backend.exception.ApiException;
 import mana.backend.exception.ErrorCodes;
+import mana.backend.exception.RateLimitExceededException;
 import mana.backend.model.MemberCode;
 import mana.backend.model.RateLimitKey;
 import mana.backend.model.ScanMethod;
@@ -31,11 +33,17 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Identificar al socio en caja (PTS-R3–R5, architecture.md §4).
+ * Identificar al socio en caja (PTS-R3–R5, architecture.md §4). Hay dos códigos, los dos generados en el teléfono:
  *
- * <p>El QR trae {@code CAFE1:<memberId>:<totp>}. Se prueban los secretos de todos los dispositivos con sesión activa
- * del socio, en los pasos {@code ahora-1}, {@code ahora} y {@code ahora+1}; el primero que coincide abre la sesión.
- * El par {@code (socio, paso)} es único en la base, así un mismo código (o un screenshot) abre una sola sesión.
+ * <ul>
+ *   <li><b>QR</b> {@code CAFE1:<memberId>:<totp>}: se prueban los secretos de todos los dispositivos con sesión
+ *       activa del socio, en los pasos de 30 s {@code ahora-1}, {@code ahora} y {@code ahora+1}.</li>
+ *   <li><b>Código de caja</b> de 8 dígitos (paso de 180 s): no trae el socio, así que se busca en
+ *       {@link CashierCodeIndex}. Los fallos cuentan para el bloqueo de PTS-NF4.</li>
+ * </ul>
+ *
+ * <p>El trío {@code (socio, método, paso)} es único en la base, así un mismo código (o un screenshot) abre una sola
+ * sesión. El número de socio no abre sesiones (PTS-R5c).
  */
 @Service
 public class ScanSessionService {
@@ -44,12 +52,18 @@ public class ScanSessionService {
     static final Duration SESSION_TTL = Duration.ofMinutes(5);
     /** architecture.md §5: endpoints de staff de valor, 60 por minuto por actor. */
     static final int SCANS_PER_MINUTE = 60;
+    /** PTS-NF4: códigos de caja rechazados por staff. */
+    static final int CODE_FAILURES_SHORT = 5;
+    static final Duration CODE_FAILURES_SHORT_WINDOW = Duration.ofMinutes(10);
+    static final int CODE_FAILURES_DAILY = 20;
+    static final Duration CODE_FAILURES_DAILY_WINDOW = Duration.ofDays(1);
 
     private final AppUserRepository users;
     private final DeviceSessionRepository deviceSessions;
     private final ScanSessionRepository scanSessions;
     private final PointsBalanceRepository balances;
     private final MemberSecretCipher memberSecrets;
+    private final CashierCodeIndex cashierCodes;
     private final RateLimiter rateLimiter;
     private final Clock clock;
 
@@ -59,6 +73,7 @@ public class ScanSessionService {
             ScanSessionRepository scanSessions,
             PointsBalanceRepository balances,
             MemberSecretCipher memberSecrets,
+            CashierCodeIndex cashierCodes,
             RateLimiter rateLimiter,
             Clock clock) {
         this.users = users;
@@ -66,50 +81,88 @@ public class ScanSessionService {
         this.scanSessions = scanSessions;
         this.balances = balances;
         this.memberSecrets = memberSecrets;
+        this.cashierCodes = cashierCodes;
         this.rateLimiter = rateLimiter;
         this.clock = clock;
     }
 
     /**
-     * {@code openScanSession} con el código del QR (PTS-R3, R4).
+     * {@code openScanSession}: distingue el tipo de código por su formato. Lo que empieza con {@code CAFE1:} es un QR;
+     * 8 dígitos (con o sin espacios) son un código de caja; cualquier otra cosa es inválida.
+     *
+     * <p>No es transaccional a propósito: el conteo de fallos del código de caja tiene que quedar guardado aunque la
+     * request termine en error. La única escritura de la sesión es un INSERT.
      *
      * @throws ApiException {@code 422 MEMBER_CODE_INVALID}, {@code 404 MEMBER_NOT_FOUND}, {@code 422 MEMBER_DISABLED},
-     *     {@code 422 MEMBER_CODE_EXPIRED}, {@code 409 MEMBER_CODE_ALREADY_USED} o {@code 429}
+     *     {@code 422 MEMBER_CODE_EXPIRED}, {@code 409 MEMBER_CODE_ALREADY_USED}, {@code 409 MEMBER_CODE_AMBIGUOUS} o
+     *     {@code 429} (rate limit o bloqueo de PTS-NF4)
      */
-    @Transactional
-    public ScanSessionView openWithCode(UUID staffId, String rawCode) {
+    public ScanSessionView open(UUID staffId, String rawCode) {
         rateLimit(staffId);
+        if (rawCode != null && rawCode.strip().startsWith(MemberCode.PREFIX + ":")) {
+            return openWithQr(staffId, rawCode);
+        }
+        return openWithCashierCode(staffId, rawCode);
+    }
+
+    /** QR escaneado (PTS-R3, R4). */
+    private ScanSessionView openWithQr(UUID staffId, String rawCode) {
         MemberCode code = MemberCode.parse(rawCode)
                 .orElseThrow(() -> new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, ErrorCodes.MEMBER_CODE_INVALID));
         ScannedMember member = activeMember(users.findScannedMemberById(code.memberId()).orElse(null));
 
         Instant now = clock.instant();
-        long step = matchingStep(member.id(), code.totp(), now)
+        long step = matchingQrStep(member.id(), code.totp(), now)
                 .orElseThrow(() -> new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, ErrorCodes.MEMBER_CODE_EXPIRED));
+        return insert(staffId, member, ScanMethod.QR, step, now);
+    }
+
+    /** Código de caja tipeado (PTS-R5, R5b, NF4). */
+    private ScanSessionView openWithCashierCode(UUID staffId, String rawCode) {
+        RateLimitKey shortKey = RateLimitKey.of("cashier-code-10m", staffId.toString());
+        RateLimitKey dailyKey = RateLimitKey.of("cashier-code-day", staffId.toString());
+        rateLimiter.requireBelow(dailyKey, CODE_FAILURES_DAILY, CODE_FAILURES_DAILY_WINDOW);
+        rateLimiter.requireBelow(shortKey, CODE_FAILURES_SHORT, CODE_FAILURES_SHORT_WINDOW);
+
+        String code = CashierCode.normalize(rawCode).orElse(null);
+        CashierCodeIndex.Match match = code == null ? new CashierCodeIndex.Match.None() : cashierCodes.find(code);
+        return switch (match) {
+            case CashierCodeIndex.Match.None none -> {
+                countFailure(staffId, shortKey, dailyKey);
+                throw new ApiException(HttpStatus.UNPROCESSABLE_ENTITY,
+                        code == null ? ErrorCodes.MEMBER_CODE_INVALID : ErrorCodes.MEMBER_CODE_EXPIRED);
+            }
+            case CashierCodeIndex.Match.Ambiguous ambiguous ->
+                    throw new ApiException(HttpStatus.CONFLICT, ErrorCodes.MEMBER_CODE_AMBIGUOUS);
+            case CashierCodeIndex.Match.Member found -> {
+                ScannedMember member = activeMember(users.findScannedMemberById(found.memberId()).orElse(null));
+                yield insert(staffId, member, ScanMethod.CODE, found.step(), clock.instant());
+            }
+        };
+    }
+
+    private ScanSessionView insert(UUID staffId, ScannedMember member, ScanMethod method, long step, Instant now) {
         UUID id = UuidV7.generate(now);
         try {
-            scanSessions.insert(id, member.id(), staffId, ScanMethod.QR, step, now, now.plus(SESSION_TTL));
+            scanSessions.insert(id, member.id(), staffId, method, step, now, now.plus(SESSION_TTL));
         } catch (DuplicateKeyException e) {
             throw new ApiException(HttpStatus.CONFLICT, ErrorCodes.MEMBER_CODE_ALREADY_USED);
         }
-        log.info("Sesión de escaneo {} (QR) del socio {} por el staff {}", id, member.id(), staffId);
-        return view(id, ScanMethod.QR, now.plus(SESSION_TTL), member);
+        log.info("Sesión de escaneo {} ({}) del socio {} por el staff {}", id, method, member.id(), staffId);
+        return view(id, method, now.plus(SESSION_TTL), member);
     }
 
-    /**
-     * {@code openScanSession} con el número de socio tipeado (PTS-R5). Queda registrada como {@code MANUAL}.
-     *
-     * @throws ApiException {@code 404 MEMBER_NOT_FOUND}, {@code 422 MEMBER_DISABLED} o {@code 429}
-     */
-    @Transactional
-    public ScanSessionView openManual(UUID staffId, long memberNumber) {
-        rateLimit(staffId);
-        ScannedMember member = activeMember(users.findScannedMemberByNumber(memberNumber).orElse(null));
-        Instant now = clock.instant();
-        UUID id = UuidV7.generate(now);
-        scanSessions.insert(id, member.id(), staffId, ScanMethod.MANUAL, null, now, now.plus(SESSION_TTL));
-        log.info("Sesión de escaneo {} (MANUAL) del socio {} por el staff {}", id, member.id(), staffId);
-        return view(id, ScanMethod.MANUAL, now.plus(SESSION_TTL), member);
+    /** Suma un fallo a los dos contadores de PTS-NF4 y deja constancia si el staff llega al tope diario. */
+    private void countFailure(UUID staffId, RateLimitKey shortKey, RateLimitKey dailyKey) {
+        rateLimiter.consume(shortKey, CODE_FAILURES_SHORT, CODE_FAILURES_SHORT_WINDOW);
+        rateLimiter.consume(dailyKey, CODE_FAILURES_DAILY, CODE_FAILURES_DAILY_WINDOW);
+        log.info("Código de caja rechazado para el staff {}", staffId);
+        try {
+            rateLimiter.requireBelow(dailyKey, CODE_FAILURES_DAILY, CODE_FAILURES_DAILY_WINDOW);
+        } catch (RateLimitExceededException e) {
+            log.warn("AUDITORÍA: el staff {} acumuló {} códigos de caja rechazados en 24 h; ingreso por código bloqueado",
+                    staffId, CODE_FAILURES_DAILY);
+        }
     }
 
     /**
@@ -126,8 +179,8 @@ public class ScanSessionService {
         return view(session.id(), session.method(), session.expiresAt(), member);
     }
 
-    /** Paso TOTP que coincide con el código en alguno de los dispositivos del socio, en la ventana de ±1 paso. */
-    private OptionalLong matchingStep(UUID memberId, String totp, Instant now) {
+    /** Paso TOTP del QR que coincide en alguno de los dispositivos del socio, en la ventana de ±1 paso. */
+    private OptionalLong matchingQrStep(UUID memberId, String totp, Instant now) {
         long current = Totp.step(now.getEpochSecond());
         List<byte[]> secrets = deviceSessions.findActiveMemberSecrets(memberId, now).stream().map(memberSecrets::decrypt).toList();
         for (long step = current - 1; step <= current + 1; step++) {

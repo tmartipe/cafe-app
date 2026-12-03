@@ -12,6 +12,8 @@ export class ApiError extends Error {
     readonly status: number,
     readonly code: string,
     message: string,
+    /** Segundos del header `Retry-After` en un 429. */
+    readonly retryAfterSeconds?: number,
   ) {
     super(message);
     this.name = "ApiError";
@@ -21,7 +23,13 @@ export class ApiError extends Error {
 async function toApiError(res: Response): Promise<ApiError> {
   try {
     const body = (await res.json()) as { code?: string; title?: string };
-    return new ApiError(res.status, body.code ?? "UNKNOWN", body.title ?? `El BFF respondió ${res.status}`);
+    const retryAfter = Number(res.headers.get("Retry-After"));
+    return new ApiError(
+      res.status,
+      body.code ?? "UNKNOWN",
+      body.title ?? `El BFF respondió ${res.status}`,
+      Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : undefined,
+    );
   } catch {
     return new ApiError(res.status, "UNKNOWN", `El BFF respondió ${res.status}`);
   }
@@ -90,7 +98,7 @@ async function adminApi<T>(path: string, csrfToken: string, init: RequestInit = 
   return (await res.json()) as T;
 }
 
-/** PTS-R3–R5: identificar al socio con el código del QR (o lo que tipeó el lector USB) o con su número. */
-export function openScanSession(csrfToken: string, input: { code: string } | { memberNumber: number }): Promise<ScanSession> {
+/** PTS-R3–R5: identificar al socio con el código del QR (o lo que tipeó el lector USB) o con el código de caja. */
+export function openScanSession(csrfToken: string, input: { code: string }): Promise<ScanSession> {
   return adminApi<ScanSession>("/scan-sessions", csrfToken, { method: "POST", body: JSON.stringify(input) });
 }
