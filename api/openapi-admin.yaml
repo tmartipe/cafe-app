@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Maná App · API admin
-  version: 1.0.0
+  version: 1.1.0
   description: |
     API del panel de staff. La consume **solo el BFF** (AUTH-R26):
 
@@ -28,6 +28,8 @@ tags:
     description: Login, tokens y contraseña del staff
   - name: account
     description: Cuenta del staff logueado
+  - name: loyalty
+    description: Sesiones de escaneo del socio en caja y tarjeta de puntos (feature 02)
 
 security:
   - bffKey: []
@@ -202,6 +204,142 @@ paths:
         '401':
           $ref: './common.yaml#/components/responses/Unauthorized'
 
+  /scan-sessions:
+    parameters:
+      - $ref: '#/components/parameters/ForwardedFor'
+    post:
+      tags: [loyalty]
+      operationId: openScanSession
+      summary: Identificar al socio en caja
+      description: |
+        Abre una sesión de escaneo de 5 minutos (PTS-R3) con uno de los dos códigos que muestra la app
+        (architecture.md §4). El tipo se reconoce por el formato:
+
+        - **QR** (`CAFE1:<memberId>:<totp>`, ventana de ±1 paso de 30 s). Queda registrado como `QR`.
+        - **Código de caja** de 8 dígitos, con o sin espacios (`4829 1307`), que rota cada 3 minutos e
+          identifica al socio por sí solo (PTS-R5). Vale en el paso actual y el anterior, y en el
+          siguiente durante los últimos 30 s. Queda registrado como `CODE`.
+
+        El número de socio no abre sesiones (PTS-R5c). Cada código abre una sola sesión (anti-replay,
+        PTS-R4). Las operaciones de valor (sumar puntos, canjes, créditos, cupones) cuelgan de esta
+        sesión. Rol mínimo: STAFF. Límites: 60 por minuto por staff; además, 5 códigos de caja
+        rechazados en 10 minutos o 20 en 24 horas bloquean el ingreso por código hasta que vence la
+        ventana (PTS-NF4). El QR no se bloquea.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScanSessionRequest'
+            examples:
+              qr:
+                summary: Código escaneado
+                value:
+                  code: 'CAFE1:0193a6d2-7c4e-7b1a-9f00-3c2d1e0f4a5b:482913'
+              cashierCode:
+                summary: Código de caja tipeado
+                value:
+                  code: '4829 1307'
+      responses:
+        '201':
+          description: Sesión abierta, con el resumen del socio.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScanSession'
+              example:
+                scanSessionId: 0193a6d2-9a10-7b1a-9f00-3c2d1e0f4a5b
+                method: QR
+                expiresAt: '2026-11-29T20:05:00Z'
+                member:
+                  id: 0193a6d2-7c4e-7b1a-9f00-3c2d1e0f4a5b
+                  firstName: Ana
+                  memberNumber: 10234
+                  emailVerified: true
+                points:
+                  balance: 140
+        '400':
+          $ref: './common.yaml#/components/responses/BadRequest'
+        '401':
+          $ref: './common.yaml#/components/responses/Unauthorized'
+        '403':
+          $ref: './common.yaml#/components/responses/Forbidden'
+        '404':
+          description: El QR es de un socio que no existe (`MEMBER_NOT_FOUND`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: './common.yaml#/components/schemas/Problem'
+              example:
+                type: about:blank
+                title: No encontramos a ese socio
+                status: 404
+                code: MEMBER_NOT_FOUND
+        '409':
+          description: |
+            `MEMBER_CODE_ALREADY_USED`: ese código ya abrió otra sesión; el socio tiene que mostrar el código nuevo.
+            `MEMBER_CODE_AMBIGUOUS` (solo código de caja, PTS-R5b): coincide con más de un socio; se pide el
+            código siguiente o se escanea el QR.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './common.yaml#/components/schemas/Problem'
+              example:
+                type: about:blank
+                title: Ese código ya se usó. Pedile al socio que muestre el código nuevo.
+                status: 409
+                code: MEMBER_CODE_ALREADY_USED
+        '422':
+          description: |
+            `MEMBER_CODE_INVALID` (no es un QR de socio ni un código de 8 dígitos), `MEMBER_CODE_EXPIRED`
+            (fuera de la ventana, no coincide con ningún socio o el dispositivo cerró sesión) o
+            `MEMBER_DISABLED` (cuenta desactivada).
+          content:
+            application/problem+json:
+              schema:
+                $ref: './common.yaml#/components/schemas/Problem'
+              example:
+                type: about:blank
+                title: El código venció. Pedile al socio que muestre el código nuevo.
+                status: 422
+                code: MEMBER_CODE_EXPIRED
+        '429':
+          $ref: './common.yaml#/components/responses/TooManyRequests'
+
+  /scan-sessions/{scanSessionId}:
+    parameters:
+      - $ref: '#/components/parameters/ForwardedFor'
+      - name: scanSessionId
+        in: path
+        required: true
+        schema:
+          $ref: './common.yaml#/components/schemas/Uuid'
+    get:
+      tags: [loyalty]
+      operationId: getScanSession
+      summary: Ficha del socio de una sesión de escaneo
+      description: 'Resumen actualizado mientras la sesión siga vigente (5 min). Rol mínimo: STAFF.'
+      responses:
+        '200':
+          description: Sesión vigente.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScanSession'
+        '401':
+          $ref: './common.yaml#/components/responses/Unauthorized'
+        '404':
+          description: La sesión no existe o venció (`SCAN_SESSION_NOT_FOUND`); hay que volver a escanear.
+          content:
+            application/problem+json:
+              schema:
+                $ref: './common.yaml#/components/schemas/Problem'
+              example:
+                type: about:blank
+                title: La sesión venció. Volvé a escanear el código del socio.
+                status: 404
+                code: SCAN_SESSION_NOT_FOUND
+
 components:
   securitySchemes:
     bffKey:
@@ -257,6 +395,60 @@ components:
           $ref: './common.yaml#/components/schemas/TokenPair'
         user:
           $ref: './common.yaml#/components/schemas/StaffUser'
+
+    ScanSessionRequest:
+      type: object
+      required: [code]
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          description: |
+            Contenido del QR (`CAFE1:<memberId>:<totp6>`) o código de caja de 8 dígitos, con o sin
+            espacios o guiones (architecture.md §4).
+          minLength: 1
+          maxLength: 128
+
+    ScanSession:
+      type: object
+      required: [scanSessionId, method, expiresAt, member, points]
+      properties:
+        scanSessionId:
+          $ref: './common.yaml#/components/schemas/Uuid'
+        method:
+          type: string
+          enum: [QR, CODE]
+          description: '`QR` escaneado o código de caja (`CODE`) tipeado.'
+        expiresAt:
+          type: string
+          format: date-time
+        member:
+          $ref: '#/components/schemas/ScannedMember'
+        points:
+          type: object
+          required: [balance]
+          properties:
+            balance:
+              type: integer
+              minimum: 0
+
+    ScannedMember:
+      type: object
+      required: [id, firstName, memberNumber, emailVerified]
+      properties:
+        id:
+          $ref: './common.yaml#/components/schemas/Uuid'
+        firstName:
+          $ref: './common.yaml#/components/schemas/PersonName'
+        lastName:
+          type: string
+          maxLength: 80
+        memberNumber:
+          type: integer
+          format: int64
+        emailVerified:
+          type: boolean
+          description: Sin email verificado no se pueden canjear premios, cupones ni créditos (AUTH-R2).
 
   responses:
     InvalidCredentials:

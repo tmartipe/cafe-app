@@ -57,6 +57,16 @@
     <string name="reset_rate_limited">Ya te mandamos un código hace poco. Esperá un minuto para pedir otro.</string>
     <string name="reset_token_expired">Pasó demasiado tiempo. Pedí un código nuevo.</string>
     <string name="reset_done">¡Listo! Iniciá sesión con tu contraseña nueva.</string>
+    <string name="card_title">Mi tarjeta</string>
+    <string name="card_hint">Mostrá este código en caja para sumar puntos y canjear premios.</string>
+    <string name="card_qr_description">Código QR de socio</string>
+    <string name="card_renews_in">Se renueva en %1$d s</string>
+    <string name="card_member_number">Socio N° %1$s</string>
+    <string name="card_cashier_code_label">¿No te pueden escanear? Dictá este código</string>
+    <string name="card_cashier_code_description">Código de caja: %1$s</string>
+    <string name="card_cashier_changes_in">Cambia en %1$s</string>
+    <string name="card_no_secret">No pudimos generar tu código en este teléfono. Cerrá sesión y volvé a entrar.</string>
+    <string name="home_card_button">Mi tarjeta</string>
     <string name="error_network">No pudimos conectarnos. Revisá tu conexión y probá de nuevo.</string>
     <string name="back">Volver</string>
 

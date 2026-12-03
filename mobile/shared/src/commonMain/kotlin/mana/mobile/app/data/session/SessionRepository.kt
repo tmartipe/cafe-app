@@ -12,6 +12,8 @@ import mana.mobile.app.data.remote.AuthApi
 import mana.mobile.app.data.remote.LogoutResult
 import mana.mobile.app.data.remote.RefreshResult
 import mana.mobile.app.data.remote.dto.AuthSessionDto
+import mana.mobile.app.domain.card.Base32
+import mana.mobile.app.domain.card.MemberCard
 
 /** Estado de sesión que observa la navegación raíz (design.md, Mobile). */
 sealed interface SessionState {
@@ -66,6 +68,17 @@ class SessionRepository(
         val updated = current.copy(user = current.user.copy(emailVerified = true))
         store.save(updated)
         _state.value = SessionState.LoggedIn(updated.user)
+    }
+
+    /**
+     * "Mi tarjeta" (PTS-R1): el socio y el secreto de este dispositivo, guardados al iniciar sesión. Se lee del
+     * almacenamiento seguro, así funciona sin conexión. `null` sin sesión o si el secreto no es válido.
+     */
+    fun memberCard(): MemberCard? {
+        val stored = store.load() ?: return null
+        val secret = stored.memberSecret?.let { runCatching { Base32.decode(it) }.getOrNull() } ?: return null
+        if (secret.isEmpty()) return null
+        return MemberCard(stored.user.id, stored.user.memberNumber, stored.user.firstName, secret)
     }
 
     fun currentTokens(): SessionTokens? = store.load()?.let { SessionTokens(it.accessToken, it.refreshToken) }

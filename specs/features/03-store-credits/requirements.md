@@ -33,7 +33,7 @@ El socio usa sus créditos para pagar en caja, total o parcialmente. La app solo
 ### Consumo (admin)
 - **CRD-R9.** CUANDO el staff registra un consumo dentro de una sesión de escaneo, EL sistema DEBERÁ descontar el monto indicado.
 - **CRD-R10.** SI el monto supera el saldo, ENTONCES EL sistema DEBERÁ rechazar la operación (`CREDITS_INSUFFICIENT`) e informar el saldo disponible, para que el staff cobre la diferencia por otro medio.
-- **CRD-R11.** SI la sesión de escaneo fue abierta con ingreso manual, ENTONCES el consumo DEBERÁ requerir la autorización de un `MANAGER`.
+- ~~**CRD-R11.**~~ *(Decisión 03/12/2026: ya no existe la sesión "manual" por número de socio. Una sesión abierta con el código de caja de 8 dígitos tiene la misma garantía que una abierta con QR (PTS-R5), así que el consumo no requiere autorización de un `MANAGER`.)*
 - **CRD-R12.** SI el email del socio no está verificado, ENTONCES EL sistema DEBERÁ rechazar el consumo (`AUTH_EMAIL_NOT_VERIFIED`). Sí se permite la recarga.
 - **CRD-R13.** CUANDO se consumen créditos, EL sistema DEBERÁ publicar `CreditsSpent` para notificar al socio ("Pagaste $4.500 con créditos. Saldo: $5.500").
 

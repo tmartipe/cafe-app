@@ -70,6 +70,7 @@ kotlin {
             // Tests de contrato: los DTOs se validan contra api/*.yaml (SCRUM-23).
             implementation(libs.json.schema.validator)
             implementation(libs.jackson.dataformat.yaml)
+            implementation(libs.zxing.core)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)

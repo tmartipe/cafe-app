@@ -7,6 +7,7 @@ import java.util.Optional;
 import java.util.UUID;
 import mana.backend.model.LoginCandidate;
 import mana.backend.model.MemberAccount;
+import mana.backend.model.ScannedMember;
 import mana.backend.model.StaffCandidate;
 import mana.backend.model.StaffUser;
 import mana.backend.model.UserRole;
@@ -132,6 +133,11 @@ public class AppUserRepository {
         jdbc.update("UPDATE app_user SET password_hash = ?, must_change_password = FALSE WHERE id = ?", passwordHash, id);
     }
 
+    /** Socio por id, para la caja (PTS-R3). */
+    public Optional<ScannedMember> findScannedMemberById(UUID id) {
+        return jdbc.query(SCANNED_SELECT + " WHERE u.id = ?", SCANNED_MAPPER, id).stream().findFirst();
+    }
+
     /** Busca por email (citext: sin distinguir mayúsculas) y bloquea la fila hasta el fin de la transacción. */
     public Optional<MemberAccount> findByEmailForUpdate(String email) {
         return jdbc.query("""
@@ -170,6 +176,20 @@ public class AppUserRepository {
     public boolean markEmailVerified(UUID id) {
         return jdbc.update("UPDATE app_user SET email_verified = TRUE WHERE id = ? AND email_verified = FALSE", id) == 1;
     }
+
+    private static final String SCANNED_SELECT = """
+            SELECT u.id, u.member_number, u.email_verified, u.role, u.status, p.first_name, p.last_name
+            FROM app_user u LEFT JOIN profile p ON p.user_id = u.id
+            """;
+
+    private static final RowMapper<ScannedMember> SCANNED_MAPPER = (rs, n) -> new ScannedMember(
+            rs.getObject("id", UUID.class),
+            rs.getString("first_name"),
+            rs.getString("last_name"),
+            rs.getLong("member_number"),
+            rs.getBoolean("email_verified"),
+            UserRole.valueOf(rs.getString("role")),
+            UserStatus.valueOf(rs.getString("status")));
 
     private static final RowMapper<StaffUser> STAFF_MAPPER = (rs, n) -> new StaffUser(
             rs.getObject("id", UUID.class),

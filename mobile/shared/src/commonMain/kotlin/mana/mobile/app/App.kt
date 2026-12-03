@@ -19,6 +19,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import kotlinx.coroutines.launch
 import mana.mobile.app.data.auth.rememberGoogleSignIn
+import mana.mobile.app.presentation.card.MemberCardViewModel
 import mana.mobile.app.presentation.login.LoginViewModel
 import mana.mobile.app.presentation.register.RegisterViewModel
 import mana.mobile.app.presentation.reset.PasswordResetViewModel
@@ -37,6 +38,7 @@ import mana.mobile.app.resources.google_rejected
 import mana.mobile.app.resources.register_terms_outdated
 import mana.mobile.app.resources.reset_done
 import mana.mobile.app.resources.verify_done
+import mana.mobile.app.ui.card.MemberCardScreen
 import mana.mobile.app.ui.home.ProvisionalHomeScreen
 import mana.mobile.app.ui.login.LoginActions
 import mana.mobile.app.ui.login.LoginScreen
@@ -64,6 +66,7 @@ private object Routes {
     const val RESET_PASSWORD = "reset-password"
     const val VERIFY_EMAIL = "verify-email"
     const val HOME = "home"
+    const val CARD = "card"
 }
 
 /**
@@ -206,8 +209,14 @@ private fun LoggedInNavigation(
             ProvisionalHomeScreen(
                 user = user,
                 onVerifyEmail = { nav.navigate(Routes.VERIFY_EMAIL) },
+                onOpenCard = { nav.navigate(Routes.CARD) },
                 onSignOut = root::signOut,
             )
+        }
+        composable(Routes.CARD) {
+            val viewModel: MemberCardViewModel = koinViewModel()
+            val card by viewModel.state.collectAsStateWithLifecycle()
+            MemberCardScreen(state = card, onBack = { nav.popBackStack() })
         }
         composable(Routes.VERIFY_EMAIL) {
             val viewModel: VerifyEmailViewModel = koinViewModel()

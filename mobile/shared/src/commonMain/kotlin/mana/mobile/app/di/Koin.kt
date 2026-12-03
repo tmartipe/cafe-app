@@ -10,6 +10,7 @@ import mana.mobile.app.data.remote.AccountApi
 import mana.mobile.app.data.remote.AppConfigApi
 import mana.mobile.app.data.remote.AuthApi
 import mana.mobile.app.data.session.SessionRepository
+import mana.mobile.app.presentation.card.MemberCardViewModel
 import mana.mobile.app.presentation.login.LoginViewModel
 import mana.mobile.app.presentation.register.RegisterViewModel
 import mana.mobile.app.presentation.reset.PasswordResetViewModel
@@ -18,6 +19,7 @@ import mana.mobile.app.presentation.verify.VerifyEmailViewModel
 import mana.mobile.app.presentation.welcome.GoogleLoginViewModel
 import org.koin.core.context.startKoin
 import org.koin.core.module.Module
+import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.core.qualifier.named
 import org.koin.dsl.KoinAppDeclaration
@@ -62,6 +64,7 @@ internal val authModule = module {
     viewModelOf(::RegisterViewModel)
     viewModelOf(::LoginViewModel)
     viewModelOf(::PasswordResetViewModel)
+    viewModel { MemberCardViewModel(get()) }
     viewModelOf(::VerifyEmailViewModel)
     viewModelOf(::GoogleLoginViewModel)
 }

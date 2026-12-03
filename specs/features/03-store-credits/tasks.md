@@ -6,7 +6,7 @@
 - [ ] **3.3** Reutilizar el servicio de ledger de 2.5 (o extraer una abstracción común `MoneyLedger`). → NF1
 - [ ] **3.4** Recarga con límites de monto y de saldo + `CreditsAdded`. → R4–R6, R8
 - [ ] **3.5** PIN de manager: alta, validación, bloqueo por intentos. → R11
-- [ ] **3.6** Consumo con chequeo de saldo, email verificado y autorización si es manual + `CreditsSpent`. → R9–R13
+- [ ] **3.6** Consumo con chequeo de saldo, email verificado + `CreditsSpent`. → R9, R10, R12, R13
 - [ ] **3.7** Bonificación sin sesión de escaneo. → R7, R8
 - [ ] **3.8** Anulación (mismo día comercial, una sola vez, sin saldo negativo) y ajuste de admin. → R14–R16
 - [ ] **3.9** Endpoints mobile de saldo e historial. → R1, R2

@@ -7,7 +7,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "gen:api": "npx --yes openapi-typescript@7.13.0 ../api/openapi-bff.yaml -o src/generated/bff-api.ts",
+    "gen:api": "npx --yes openapi-typescript@7.13.0 ../api/openapi-bff.yaml -o src/generated/bff-api.ts && npx --yes openapi-typescript@7.13.0 ../api/openapi-admin.yaml -o src/generated/admin-api.ts",
     "postinstall": "npm run gen:api",
     "dev": "vite",
     "build": "tsc -b && vite build",

@@ -60,15 +60,16 @@ Los roles de staff son jerárquicos: `ADMIN ⊃ MANAGER ⊃ STAFF`. Un usuario s
 - **Dispositivos mobile**: cada instalación de la app se identifica con un `installationId` (UUID aleatorio, no es una credencial). Hay una sola sesión activa por usuario e instalación.
 - **Primer ADMIN**: al arrancar, si no existe ninguna cuenta `ADMIN`, el backend crea una con `BOOTSTRAP_ADMIN_EMAIL` y `BOOTSTRAP_ADMIN_PASSWORD`. Esa cuenta debe cambiar la contraseña en el primer login.
 
-## 4. Código de socio (QR)
+## 4. Código de socio (QR y código de caja)
 
-Es el mecanismo común con el que el staff identifica a un cliente en caja para sumar puntos, cargar o descontar créditos y canjear cupones o premios.
+Es el mecanismo común con el que el staff identifica a un cliente en caja para sumar puntos, cargar o descontar créditos y canjear cupones o premios. Hay dos formas de presentarlo, las dos generadas en el teléfono y sin conexión:
 
 - Al iniciar sesión, el backend entrega al dispositivo un `member_secret` (32 bytes aleatorios por usuario y dispositivo), que se guarda en almacenamiento seguro.
-- La app genera un QR con este contenido: `CAFE1:<member_public_id>:<totp>`, donde `totp` es un TOTP de 6 dígitos con paso de 30 segundos (RFC 6238) calculado con `member_secret`.
-- El QR **funciona sin conexión** y rota cada 30 segundos. Un screenshot deja de servir en menos de un minuto.
-- El backend valida aceptando una ventana de ±1 paso. Además, un mismo `(member, step)` solo se acepta una vez por operación de valor, como protección anti-replay.
-- Se muestra también un **código corto alfanumérico** de respaldo, para tipear a mano si falla la cámara.
+- **QR**: la app genera un QR con este contenido: `CAFE1:<member_public_id>:<totp>`, donde `totp` es un TOTP de 6 dígitos con paso de 30 segundos (RFC 6238) calculado con `member_secret`. Rota cada 30 segundos: un screenshot deja de servir en menos de un minuto. El backend acepta una ventana de ±1 paso.
+- **Código de caja**: debajo del QR se muestra un código numérico de **8 dígitos** (`4829 1307`) que **rota cada 3 minutos**, para tipear a mano cuando no se puede escanear. Es un TOTP de 8 dígitos con paso de 180 segundos, calculado con una clave derivada `cashier_key = HMAC-SHA1(member_secret, "mana-cashier-code-v1")`, de modo que no tiene relación con el TOTP del QR. **Identifica al socio por sí solo**: el staff no tipea el número de socio.
+- El backend acepta el código de caja del paso actual y del anterior (validez máxima de 6 minutos), y el del paso siguiente solo durante los últimos 30 s del paso actual (reloj del teléfono adelantado).
+- **Anti-replay**: un mismo `(socio, tipo de código, paso)` abre una sola sesión de escaneo.
+- **El número de socio no identifica en caja.** Es un dato visible del perfil ("Socio #10234") y sirve para buscar al socio en el admin, pero no abre una sesión de escaneo ni permite operar (decisión del 03/12/2026: es fijo y se puede leer o adivinar).
 
 Ver detalle en [`features/02-loyalty-points/design.md`](features/02-loyalty-points/design.md).
 
@@ -152,7 +153,8 @@ El `applicationId` y el bundle ID **no se pueden cambiar** después de publicar 
 | Término | Definición |
 |---|---|
 | **Socio** | Cliente registrado en la app |
-| **Código de socio** | QR rotativo (o código corto) que identifica al socio en caja |
+| **Código de socio** | QR rotativo (30 s) o código de caja de 8 dígitos (3 min) que identifica al socio en caja |
+| **Número de socio** | Número fijo y visible del socio ("Socio #10234"). Sirve para buscarlo, no para identificarlo en caja |
 | **Puntos** | Unidad de fidelidad que se gana comprando y se canjea por premios. No tiene valor monetario. |
 | **Premio** | Ítem del catálogo que se obtiene canjeando puntos (ej. un café gratis) |
 | **Créditos** | Saldo en pesos que el staff carga en caja y que el socio usa para pagar en la cafetería. Sí tiene valor monetario. |

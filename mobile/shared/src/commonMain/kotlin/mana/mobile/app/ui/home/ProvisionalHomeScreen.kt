@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -17,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import mana.mobile.app.data.local.SessionUser
 import mana.mobile.app.resources.Res
+import mana.mobile.app.resources.home_card_button
 import mana.mobile.app.resources.home_greeting
 import mana.mobile.app.resources.home_member_number
 import mana.mobile.app.resources.home_sign_out
@@ -33,6 +35,7 @@ import org.jetbrains.compose.resources.stringResource
 fun ProvisionalHomeScreen(
     user: SessionUser,
     onVerifyEmail: () -> Unit,
+    onOpenCard: () -> Unit,
     onSignOut: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -60,6 +63,10 @@ fun ProvisionalHomeScreen(
                     TextButton(onClick = onVerifyEmail) { Text(stringResource(Res.string.home_verify_email_button)) }
                 }
             }
+        }
+
+        Button(onClick = onOpenCard, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(Res.string.home_card_button))
         }
 
         Spacer(Modifier.weight(1f))

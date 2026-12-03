@@ -78,6 +78,31 @@ public class DeviceSessionRepository {
                 """, utc(now), reason.name(), userId);
     }
 
+    /** {@code member_secret} cifrados de los dispositivos mobile con sesión activa del socio (PTS-R1, architecture.md §4). */
+    public java.util.List<byte[]> findActiveMemberSecrets(UUID userId, Instant now) {
+        return jdbc.query("""
+                SELECT member_secret_enc FROM device_session
+                WHERE user_id = ? AND client = 'MOBILE' AND revoked_at IS NULL AND expires_at > ?
+                  AND member_secret_enc IS NOT NULL
+                """, (rs, n) -> rs.getBytes("member_secret_enc"), userId, utc(now));
+    }
+
+    /**
+     * {@code member_secret} cifrados de todos los dispositivos mobile con sesión activa de socios no eliminados, para
+     * armar el índice del código de caja (PTS-R5, design.md 02).
+     */
+    public java.util.List<EncryptedMemberSecret> findAllActiveMemberSecrets(Instant now) {
+        return jdbc.query("""
+                SELECT s.user_id, s.member_secret_enc FROM device_session s JOIN app_user u ON u.id = s.user_id
+                WHERE s.client = 'MOBILE' AND s.revoked_at IS NULL AND s.expires_at > ?
+                  AND s.member_secret_enc IS NOT NULL AND u.role = 'CUSTOMER' AND u.status <> 'DELETED'
+                """, (rs, n) -> new EncryptedMemberSecret(rs.getObject("user_id", UUID.class), rs.getBytes("member_secret_enc")),
+                utc(now));
+    }
+
+    /** {@code member_secret} cifrado de un dispositivo, con su socio. */
+    public record EncryptedMemberSecret(UUID memberId, byte[] secretEnc) {}
+
     /** AUTH-R10: revoca las sesiones activas del usuario salvo la familia de la sesión actual. */
     public int revokeAllForUserExceptFamily(UUID userId, UUID keepFamily, RevocationReason reason, Instant now) {
         return jdbc.update("""

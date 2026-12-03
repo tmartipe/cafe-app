@@ -1,4 +1,5 @@
 import type { components } from "./generated/bff-api";
+import type { components as AdminComponents } from "./generated/admin-api";
 
 /** Tipos del BFF, generados desde `api/openapi-bff.yaml` en cada `npm install` (script `gen:api`). */
 export type BffHealth = components["schemas"]["Health"];
@@ -11,6 +12,8 @@ export class ApiError extends Error {
     readonly status: number,
     readonly code: string,
     message: string,
+    /** Segundos del header `Retry-After` en un 429. */
+    readonly retryAfterSeconds?: number,
   ) {
     super(message);
     this.name = "ApiError";
@@ -20,7 +23,13 @@ export class ApiError extends Error {
 async function toApiError(res: Response): Promise<ApiError> {
   try {
     const body = (await res.json()) as { code?: string; title?: string };
-    return new ApiError(res.status, body.code ?? "UNKNOWN", body.title ?? `El BFF respondió ${res.status}`);
+    const retryAfter = Number(res.headers.get("Retry-After"));
+    return new ApiError(
+      res.status,
+      body.code ?? "UNKNOWN",
+      body.title ?? `El BFF respondió ${res.status}`,
+      Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : undefined,
+    );
   } catch {
     return new ApiError(res.status, "UNKNOWN", `El BFF respondió ${res.status}`);
   }
@@ -74,4 +83,22 @@ export async function changePassword(csrfToken: string, currentPassword: string,
   });
   if (!res.ok) throw await toApiError(res);
   return ((await res.json()) as { user: StaffUser }).user;
+}
+
+/** Tipos de la API admin que el BFF reenvía en `/bff/api/*`, generados desde `api/openapi-admin.yaml`. */
+export type ScanSession = AdminComponents["schemas"]["ScanSession"];
+
+/** Request a `/bff/api/*` (proxy a `/api/admin/v1/*`) con el token CSRF en todo método distinto de GET. */
+async function adminApi<T>(path: string, csrfToken: string, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers);
+  if (init.method && init.method !== "GET") headers.set("X-CSRF-Token", csrfToken);
+  if (init.body) headers.set("Content-Type", "application/json");
+  const res = await request(`/bff/api${path}`, { ...init, headers });
+  if (!res.ok) throw await toApiError(res);
+  return (await res.json()) as T;
+}
+
+/** PTS-R3–R5: identificar al socio con el código del QR (o lo que tipeó el lector USB) o con el código de caja. */
+export function openScanSession(csrfToken: string, input: { code: string }): Promise<ScanSession> {
+  return adminApi<ScanSession>("/scan-sessions", csrfToken, { method: "POST", body: JSON.stringify(input) });
 }
