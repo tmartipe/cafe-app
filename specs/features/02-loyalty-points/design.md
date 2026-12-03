@@ -7,8 +7,7 @@
 create table loyalty_config (                -- una fila por sucursal
   branch_id            uuid primary key,
   pesos_per_point_minor bigint not null default 10000,   -- $100,00
-  max_earns_per_day    int not null default 5,
-  manual_entry_requires_manager boolean not null default false
+  max_earns_per_day    int not null default 5
 );
 
 create table points_promotion (              -- multiplicadores
@@ -25,12 +24,18 @@ create table member_scan_session (
   member_id     uuid not null,
   staff_id      uuid not null,
   branch_id     uuid not null,
-  method        text not null check (method in ('QR','MANUAL')),
-  totp_step     bigint,                      -- para anti-replay
+  method        text not null check (method in ('QR','CODE')),   -- QR escaneado o código de caja tipeado
+  code_step     bigint not null,             -- paso aceptado: de 30 s si es QR, de 180 s si es CODE
   created_at    timestamptz not null,
   expires_at    timestamptz not null,        -- created_at + 5 min
-  unique (member_id, totp_step)              -- PTS-R4: un paso abre una sola sesión
+  unique (member_id, method, code_step)      -- PTS-R4: cada código abre una sola sesión
 );
+
+create table cashier_code_failure (          -- PTS-NF4: intentos fallidos de código de caja
+  staff_id    uuid not null,
+  failed_at   timestamptz not null
+);
+create index on cashier_code_failure (staff_id, failed_at);
 
 create table points_ledger (                 -- append-only (constitution P2)
   id              uuid primary key,
@@ -76,7 +81,7 @@ create table reward (
 
 **Concurrencia (NF2):** toda escritura al ledger hace `SELECT … FROM points_balance WHERE member_id = ? FOR UPDATE`, calcula `balance_after`, inserta en el ledger y actualiza el balance en la misma transacción. El stock de premios se decrementa con `UPDATE reward SET stock = stock - 1 WHERE id = ? AND stock > 0`.
 
-## Validación del código de socio
+## Validación del QR
 
 ```
 payload = "CAFE1:<memberPublicId>:<totp6>"
@@ -87,10 +92,39 @@ validate(payload):
   para cada sesión: para step en [now-1, now, now+1]:
      si HOTP(member_secret, step) == totp6 → match(step)
   sin match → MEMBER_CODE_EXPIRED
-  insertar member_scan_session(member, step)  → si viola unique → MEMBER_CODE_ALREADY_USED
+  insertar member_scan_session(member, 'QR', step)  → si viola unique → MEMBER_CODE_ALREADY_USED
 ```
 
 La comparación se hace en tiempo constante. Un socio con varios dispositivos tiene un secreto por dispositivo, y se prueban todos (en la práctica, 1 o 2).
+
+## Código de caja (PTS-R1b, R5, R5b, NF4)
+
+```
+cashier_key = HMAC-SHA1(member_secret, "mana-cashier-code-v1")   // 20 bytes, por dispositivo
+code8       = TOTP(cashier_key, paso = 180 s, dígitos = 8)       // RFC 6238 (HOTP truncado mod 10^8)
+
+pasos aceptados(now):
+  s = floor(now / 180)
+  [s-1, s]  +  [s+1] si now >= (s+1)*180 - 30      // tolerancia de 30 s de reloj adelantado
+
+validateCashierCode(code8):
+  si no son 8 dígitos → MEMBER_CODE_INVALID (cuenta como intento fallido)
+  si el staff está bloqueado (NF4) → 429 con Retry-After
+  candidatos = para cada paso aceptado: índice[paso].get(code8)    // set de member_id
+  sin candidatos → registrar falla → MEMBER_CODE_EXPIRED
+  más de un member_id distinto → MEMBER_CODE_AMBIGUOUS (no cuenta como falla)
+  un socio → validar cuenta activa (PTS-R4)
+           → insertar member_scan_session(member, 'CODE', paso) → si viola unique → MEMBER_CODE_ALREADY_USED
+```
+
+**Índice por paso.** El backend no recibe el `member_id`, así que tiene que encontrar al socio a partir del código. Para cada paso arma en memoria un mapa `code8 → {member_id}`: descifra el `member_secret` de cada `device_session` activa de socios, deriva `cashier_key` y calcula el código. Con 10.000 dispositivos son 10.000 HMAC (unos pocos ms).
+- Se arma al primer uso del paso y se guarda en una cache con los pasos `s-1`, `s` y `s+1` (Caffeine, expira a los 10 min).
+- Al abrir o revocar una `device_session` se invalida la cache, para que un dispositivo recién logueado funcione de inmediato y uno revocado deje de funcionar.
+- El backend hoy corre en una sola instancia. Si se escala a varias, cada una arma su propio índice (es determinístico) y la invalidación pasa por un evento.
+
+**Colisiones.** Con N dispositivos y 10⁸ códigos posibles, la chance de que el código de un socio coincida con el de otro en el mismo paso es ≈ N/10⁸: con 10.000 dispositivos, 1 de cada 10.000 ingresos por código. En ese caso se responde `MEMBER_CODE_AMBIGUOUS` y el socio muestra el código siguiente o el QR. Los dispositivos de un mismo socio que coinciden no son ambigüedad.
+
+**Adivinar un código (NF4).** Un código al azar coincide con algún socio con probabilidad ≈ 2N/10⁸ (dos pasos aceptados): 1 en 5.000 con 10.000 dispositivos. Con el tope de 20 fallas diarias por staff, la chance de acertar en un día es ≈ 0,4 %, y cada intento queda auditado con el `staff_id`. Las fallas se registran en `cashier_code_failure`; un job diario borra las de más de 2 días.
 
 ## API mobile (`/api/mobile/v1`)
 
@@ -118,8 +152,13 @@ El QR se genera localmente, así que no requiere endpoint.
 
 **Request de escaneo:**
 ```json
-{ "code": "CAFE1:0193…:482913" }        // o { "memberNumber": 10234 }
+{ "code": "CAFE1:0193…:482913" }        // QR escaneado (o tipeado por un lector USB)
+{ "code": "48291307" }                  // código de caja tipeado; se aceptan espacios ("4829 1307")
 ```
+El backend distingue el tipo por el formato: si empieza con `CAFE1:` es QR, si son 8 dígitos (sin contar espacios) es código de caja. No existe la variante con `memberNumber`.
+
+**Errores:** `422 MEMBER_CODE_INVALID` (formato), `422 MEMBER_CODE_EXPIRED` (no coincide con ningún socio en la ventana), `409 MEMBER_CODE_ALREADY_USED`, `409 MEMBER_CODE_AMBIGUOUS` (solo código de caja), `404 MEMBER_NOT_FOUND`, `422 MEMBER_DISABLED`, `429` (rate limit o bloqueo por NF4, con `Retry-After`).
+
 **Respuesta (resumen del socio):**
 ```json
 {
@@ -149,7 +188,8 @@ Por decisión del 29/11/2026 los puntos no vencen, así que no hay jobs. `points
 Es un `reward` con `stamps` (N). En el catálogo mobile se devuelve `stamps` y la app dibuja N casilleros: cada uno vale `cost_points / N` puntos y se llenan `min(N, floor(balance / (cost_points / N)))`. El canje es el de cualquier premio.
 
 ## Mobile
-- **Pantalla "Mi tarjeta"**: QR grande (generado con una librería KMP de QR o con `expect/actual`: ZXing en Android, CoreImage en iOS), barra de progreso de 30 segundos, número de socio y saldo.
+- **Pantalla "Mi tarjeta"**: QR grande con su barra de 30 segundos y, debajo, el **código de caja** en grupos de 4 (`4829 1307`, tipografía monoespaciada, fácil de dictar) con su barra de 3 minutos y el texto "Si no te pueden escanear, dictá este código". Se muestran también el número de socio (solo informativo) y el saldo.
+- **Código de caja** en `commonMain`: deriva `cashier_key` con el HMAC propio y reutiliza el generador TOTP con paso de 180 s y 8 dígitos. Test compartido con el backend: mismos vectores de RFC 6238 en 8 dígitos y un vector propio de derivación de `cashier_key`.
 - **TOTP** en `commonMain` con `kotlincrypto` (HMAC-SHA1). Test con los vectores de RFC 6238.
 - **Brillo** (R2): `expect fun setMaxBrightness(enabled: Boolean)` → `WindowManager.LayoutParams.screenBrightness` en Android y `UIScreen.main.brightness` en iOS.
 - **Cache offline**: saldo e historial se guardan en Room, de modo que "Mi tarjeta" funciona sin red mostrando "actualizado hace X".
@@ -157,5 +197,7 @@ Es un `reward` con `stamps` (N). En el catálogo mobile se devuelve `stamps` y l
 - **TOTP**: SHA-1 y HMAC propios en `commonMain` (sin dependencias), verificados con los vectores de RFC 2202 y RFC 6238.
 
 ## Admin web
-- **Pantalla "Caja"** con un único flujo: escanear (cámara del navegador con `BarcodeDetector` o lector USB que tipea) → ficha del socio → acciones (sumar puntos, canjear premio, créditos, cupones).
+- **Pantalla "Caja"** con un único flujo: escanear (cámara del navegador con `BarcodeDetector` o lector USB que tipea) **o tipear el código de caja de 8 dígitos** → ficha del socio → acciones (sumar puntos, canjear premio, créditos, cupones).
+- El campo de código acepta solo dígitos, los agrupa de a 4 mientras se tipea y envía al completar el octavo. No hay campo de número de socio.
+- Mensajes: código vencido o inexistente → "Código incorrecto o vencido. Pedile el código que ve ahora en la app"; ambiguo → "Pedile al socio el próximo código o escaneá el QR"; bloqueo → "Demasiados códigos incorrectos. Probá de nuevo en X min o escaneá el QR".
 - Un contador visible muestra el tiempo restante de la sesión de escaneo.

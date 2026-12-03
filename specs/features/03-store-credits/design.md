@@ -59,7 +59,7 @@ Todas las escrituras requieren `Idempotency-Key`.
 | Método | Ruta | Rol | Req. |
 |---|---|---|---|
 | POST | `/scan-sessions/{id}/credit-topups` | STAFF | R4–R6, R8 |
-| POST | `/scan-sessions/{id}/credit-spends` | STAFF (+ MANAGER si es manual) | R9–R13 |
+| POST | `/scan-sessions/{id}/credit-spends` | STAFF | R9–R13 |
 | POST | `/members/{id}/credit-grants` | MANAGER | R7, R8 |
 | POST | `/credits-ledger/{entryId}/void` | MANAGER | R14, R15 |
 | POST | `/members/{id}/credit-adjustments` | ADMIN | R16 |
@@ -71,8 +71,7 @@ Todas las escrituras requieren `Idempotency-Key`.
 **Consumo:**
 ```json
 // request
-{ "amount": { "amountMinor": 450000, "currency": "ARS" },
-  "managerApproval": { "managerId": "…", "pin": "…" } }   // solo si la sesión es MANUAL
+{ "amount": { "amountMinor": 450000, "currency": "ARS" } }
 // response 201
 { "entryId": "…", "balanceAfter": { "amountMinor": 550000, "currency": "ARS" } }
 // response 422
@@ -80,7 +79,7 @@ Todas las escrituras requieren `Idempotency-Key`.
 ```
 
 ### Autorización de manager en caja
-Para R11 (y PTS-R5/R8), el `MANAGER` ingresa un **PIN de 4–6 dígitos** propio en la misma pantalla de caja, sin cerrar la sesión del staff. El PIN se guarda hasheado en `staff_pin(user_id, pin_hash)` y se bloquea tras 5 intentos fallidos. El ledger guarda `authorized_by`.
+Para PTS-R8 (tope diario de cargas), el `MANAGER` ingresa un **PIN de 4–6 dígitos** propio en la misma pantalla de caja, sin cerrar la sesión del staff. El PIN se guarda hasheado en `staff_pin(user_id, pin_hash)` y se bloquea tras 5 intentos fallidos. El ledger guarda `authorized_by`.
 
 ## Integración con otros módulos
 - `credits` expone `CreditsQuery.balanceOf(memberId)` para el resumen de la sesión de escaneo (02) y para el chequeo de eliminación de cuenta (AUTH-R16).

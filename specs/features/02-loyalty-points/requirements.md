@@ -16,11 +16,14 @@ Los socios suman puntos por cada compra y los canjean por premios del catálogo 
 ## Criterios de aceptación
 
 ### Código de socio
-- **PTS-R1.** EL sistema DEBERÁ mostrar en la app un QR con el código de socio que rota cada 30 segundos y funciona sin conexión (ver `architecture.md` §4), junto con el número de socio como código de respaldo.
+- **PTS-R1.** EL sistema DEBERÁ mostrar en la app un QR con el código de socio que rota cada 30 segundos y funciona sin conexión (ver `architecture.md` §4).
+- **PTS-R1b.** EL sistema DEBERÁ mostrar debajo del QR un **código de caja de 8 dígitos** (formato `4829 1307`) que rota cada 3 minutos, con una barra del tiempo restante, y que funciona sin conexión. El código DEBERÁ identificar al socio por sí solo, sin el número de socio.
 - **PTS-R2.** MIENTRAS se muestra el QR, LA app DEBERÁ subir el brillo de la pantalla al máximo y restaurarlo al salir.
 - **PTS-R3.** CUANDO el staff escanea un código válido, EL sistema DEBERÁ abrir una **sesión de escaneo** válida por 5 minutos y mostrar: nombre, foto, número de socio, saldo de puntos, saldo de créditos, cupones aplicables y premios alcanzables.
-- **PTS-R4.** SI el código está vencido (fuera de la ventana de ±1 paso), ya fue usado para abrir otra sesión, o la cuenta está desactivada, ENTONCES EL sistema DEBERÁ rechazarlo con un mensaje claro para el staff.
-- **PTS-R5.** CUANDO el staff ingresa el número de socio a mano en lugar de escanear, EL sistema DEBERÁ abrir la sesión, registrar que fue manual y, DONDE esté habilitado en la configuración, pedir la confirmación de un `MANAGER` para operaciones de canje.
+- **PTS-R4.** SI el código está vencido (QR fuera de la ventana de ±1 paso; código de caja fuera de la ventana descrita en `architecture.md` §4), ya fue usado para abrir otra sesión, o la cuenta está desactivada, ENTONCES EL sistema DEBERÁ rechazarlo con un mensaje claro para el staff.
+- **PTS-R5.** CUANDO el staff tipea el código de caja en lugar de escanear el QR, EL sistema DEBERÁ identificar al socio con ese código, abrir la sesión de escaneo y registrar que fue por código (`CODE`). Una sesión abierta por código permite las mismas operaciones que una abierta por QR.
+- **PTS-R5b.** SI el código de caja coincide con más de un socio, ENTONCES EL sistema NO DEBERÁ abrir la sesión y DEBERÁ responder `MEMBER_CODE_AMBIGUOUS`, para que el staff pida el código siguiente o escanee el QR.
+- **PTS-R5c.** EL sistema NO DEBERÁ abrir una sesión de escaneo a partir del número de socio. El número solo sirve para buscar al socio (AUTH-R18), sin operar sobre su cuenta.
 
 ### Acumulación
 - **PTS-R6.** CUANDO el staff registra una compra con monto M dentro de una sesión de escaneo, EL sistema DEBERÁ acreditar `floor(M / pesosPorPunto) × multiplicador` puntos, donde `pesosPorPunto` es configurable (por defecto $100) y `multiplicador` vale 1 salvo promoción activa.
@@ -48,6 +51,7 @@ Los socios suman puntos por cada compra y los canjean por premios del catálogo 
 - **PTS-NF1.** Escanear y sumar puntos DEBERÁ resolverse en menos de 1 segundo (p95) del lado del servidor. Es una operación de mostrador.
 - **PTS-NF2.** Dos cargas o canjes concurrentes sobre el mismo socio NO DEBERÁN producir un saldo inconsistente.
 - **PTS-NF3.** El QR DEBERÁ ser legible por lectores 2D comunes con nivel de corrección de errores M.
+- **PTS-NF4.** Adivinar un código de caja DEBERÁ ser impráctico: SI un staff acumula 5 códigos de caja rechazados en 10 minutos, ENTONCES EL sistema DEBERÁ bloquearle el ingreso por código durante 10 minutos (`429`); SI acumula 20 en el día, ENTONCES DEBERÁ bloqueárselo hasta el día siguiente y registrar un evento de auditoría. El escaneo de QR no se bloquea.
 
 ## Fuera de alcance
 - Integración automática con el sistema de punto de venta (POS). El staff carga el monto a mano. Se evalúa en una fase futura.
@@ -60,3 +64,4 @@ Los socios suman puntos por cada compra y los canjean por premios del catálogo 
 
 ## Decisiones
 - **29/11/2026:** los puntos no vencen (PTS-R18 y R19 quedan fuera); hay tarjeta de sellos desde el inicio (PTS-R20).
+- **03/12/2026:** se elimina el ingreso por número de socio, porque es fijo y se puede leer o adivinar. Lo reemplaza un código de caja de 8 dígitos que rota cada 3 minutos e identifica al socio por sí solo (PTS-R1b, R5, R5b, R5c, NF4). Con eso deja de existir la sesión "manual" y la confirmación de `MANAGER` asociada (ver también CRD-R11).

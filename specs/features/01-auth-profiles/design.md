@@ -72,7 +72,7 @@ create table profile (
 );
 ```
 
-`member_number` sale de una secuencia que arranca en 10000. Es el "código corto" de respaldo descrito en `architecture.md` §4.
+`member_number` sale de una secuencia que arranca en 10000. Es un dato visible para buscar al socio; **no** lo identifica en caja (eso lo hacen el QR y el código de caja, ver `architecture.md` §4).
 
 Los códigos de 6 dígitos se generan con `SecureRandom`. Pedir uno nuevo marca el anterior como consumido (índice único parcial). Al agotar los 5 intentos, el código se consume y hay que pedir otro.
 
