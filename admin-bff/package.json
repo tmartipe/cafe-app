@@ -18,17 +18,17 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@fastify/http-proxy": "^11.6.7",
+    "@fastify/http-proxy": "^11.7.1",
     "fastify": "^5.0.0",
     "zod": "^4.0.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@types/node": "^26.6.6",
-    "eslint": "^10.14.0",
+    "@types/node": "^26.6.11",
+    "eslint": "^10.16.0",
     "tsx": "^4.0.0",
     "typescript": "^5.9.0",
-    "typescript-eslint": "^8.0.0",
-    "vitest": "^5.1.0"
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
   }
 }
