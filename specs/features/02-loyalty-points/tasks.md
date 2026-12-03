@@ -14,7 +14,7 @@
 - [ ] **2.9** Historial paginado por cursor. → R15
 - [ ] **2.10** Reverso y ajustes manuales con motivo y auditoría. → R16, R17
 - ~~**2.11** Jobs de vencimiento y aviso~~ (decisión: los puntos no vencen).
-- [x] **2.26** Código de caja en el backend: derivación de `cashier_key`, TOTP de 8 dígitos y 180 s, índice por paso con invalidación al abrir o revocar sesiones de dispositivo, `MEMBER_CODE_AMBIGUOUS`. Quitar `memberNumber` de `ScanSessionRequest` y `openManual`; `method` pasa a `QR | CODE` y `totp_step` a `code_step` con `unique (member_id, method, code_step)` (si V8 ya se aplicó en algún entorno, va en una migración nueva). Contrato `openapi-admin.yaml` 2.0.0 (cambio incompatible). → R1b, R4, R5, R5b, R5c
+- [x] **2.26** Código de caja en el backend: derivación de `cashier_key`, TOTP de 8 dígitos y 180 s, índice por paso con invalidación al abrir o revocar sesiones de dispositivo, `MEMBER_CODE_AMBIGUOUS`. Quitar `memberNumber` de `ScanSessionRequest` y `openManual`; `method` pasa a `QR | CODE` y `totp_step` a `code_step` con `unique (member_id, method, code_step)` (si V8 ya se aplicó en algún entorno, va en una migración nueva). Contrato `openapi-admin.yaml` 1.1.0 (el endpoint todavía no llegó a `main`, así que el cambio entra en la misma versión). → R1b, R4, R5, R5b, R5c
 - [x] **2.27** Bloqueo por códigos de caja fallidos (5 en 10 min, 20 en 24 h) con el `RateLimiter`, `429` + `Retry-After` y `WARN` de auditoría. → NF4
 - [ ] **2.12** Test de carga: 20 cargas concurrentes al mismo socio → saldo correcto; p95 < 1 s. → NF1, NF2
 
