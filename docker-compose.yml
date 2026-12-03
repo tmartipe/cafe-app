@@ -26,21 +26,32 @@ services:
 
   # Almacenamiento de objetos compatible con S3 (imágenes de eventos, torneos y avatares).
   # Modo de un solo contenedor, sin autenticación: SOLO para desarrollo local.
-  # Fijar el tag a una versión concreta cuando el entorno esté estable.
+  # - Versión fija: con `latest` entraron versiones cuyo master no se elegía líder tras reiniciar
+  #   ("raft.Server: Not current leader"). 4.52 ya trae el fix. Subirla a mano, probando un reinicio.
+  # - `-ip=s3`: el master se anuncia con el nombre del servicio y no con la IP del contenedor, que
+  #   cambia al recrearlo y deja inservible el estado de raft guardado en el volumen.
+  # Si igual queda sin líder: `docker compose rm -sf s3 && docker volume rm cafe-app_s3-data`.
   s3:
-    image: chrislusf/seaweedfs:latest
+    image: chrislusf/seaweedfs:4.52
     restart: unless-stopped
-    command: "server -s3 -dir=/data -ip.bind=0.0.0.0"
+    command: "server -s3 -dir=/data -ip=s3 -ip.bind=0.0.0.0"
     ports:
       - "${S3_PORT:-8333}:8333"
     volumes:
       - s3-data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8333/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 24          # hasta 2 minutos para el primer arranque
+      start_period: 5s
 
   # Crea el bucket de medios al levantar el entorno. Termina y queda detenido.
   s3-init:
     image: amazon/aws-cli:latest
     depends_on:
-      - s3
+      s3:
+        condition: service_healthy
     environment:
       AWS_ACCESS_KEY_ID: local
       AWS_SECRET_ACCESS_KEY: local
