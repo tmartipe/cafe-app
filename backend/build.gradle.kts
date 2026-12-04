@@ -2,7 +2,7 @@ import org.springframework.boot.gradle.plugin.SpringBootPlugin
 
 plugins {
     java
-    id("org.springframework.boot") version "4.1.2"
+    id("org.springframework.boot") version "4.2.0"
 }
 
 group = "mana"
@@ -19,7 +19,7 @@ repositories {
 }
 
 val archunitVersion = "1.5.1"
-val springModulithVersion = "2.1.2"
+val springModulithVersion = "2.2.0"
 val bouncyCastleVersion = "1.87"
 
 dependencies {
